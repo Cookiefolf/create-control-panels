@@ -105,8 +105,9 @@ public final class ClipboardFrequencies {
         if (!(state.getBlock() instanceof PanelBlock) || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
             return null;
         // a left click carries no hit position: both clicks follow the player's line of sight
-        Vec3 eye = player.getEyePosition().subtract(Vec3.atLowerCornerOf(pos));
-        return ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, player.getLookAngle(),
+        Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(level, pos, player).subtract(Vec3.atLowerCornerOf(pos));
+        Vec3 look = dev.mccastle91.createcontrolling.util.BlockSpace.direction(level, pos, player.getLookAngle());
+        return ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, look,
                         ClipboardFrequencies::isLinkable)
                 .map(ConsolePicker.Pick::element).orElse(null);
     }

@@ -49,6 +49,57 @@ class ConsoleGeometryTest {
                 .setValue(FaceAttachedHorizontalDirectionalBlock.FACING, facing);
     }
 
+    /**
+     * A console on a physics sub-level (Sable) is hit in its own space while
+     * the player's eye is in the world's. Here the sub-level is rolled 84
+     * degrees about the point aimed at, the top of a button: seen from the
+     * world the eye is low to one side, though over the console it is straight
+     * above. Taking the eye as the world gives it, the ray still ends on the
+     * button but comes in flat through the taller lever beside it, and the
+     * lever is picked. Moved into the block's space first, it picks the button.
+     */
+    @Test
+    void aimOnASubLevelNeedsTheEyeInItsSpace() {
+        PanelLayout layout = new PanelLayout();
+        var lever = PanelElements.ANALOG_LEVER.create();
+        lever.setPos(3, 5);
+        layout.addElement(lever);
+        ButtonElement button = PanelElements.BUTTON.create();
+        button.setPos(9, 6);
+        layout.addElement(button);
+        BlockState state = placement(AttachFace.FLOOR, Direction.NORTH);
+        PanelFaceGeometry geometry = PanelFaceGeometry.of(state, ConsoleShape.FLAT);
+
+        Vec3 hit = geometry.point(10.5, 7.5, button.height());
+        Vec3 eyeOverConsole = hit.add(geometry.normal().scale(1.5));
+        // rolled towards the lever's side of the face, whichever way the design's x runs in the block
+        float roll = (float) Math.toRadians(geometry.u().x > 0 ? -84 : 84);
+        Vec3 eyeInWorld = hit.add(eyeOverConsole.subtract(hit).zRot(roll));
+        dev.mccastle91.createcontrolling.util.BlockSpace.Mapper subLevel = new dev.mccastle91.createcontrolling.util.BlockSpace.Mapper() {
+            @Override
+            public Vec3 point(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, Vec3 worldPoint) {
+                return hit.add(worldPoint.subtract(hit).zRot(-roll));
+            }
+
+            @Override
+            public Vec3 direction(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, Vec3 worldDirection) {
+                return worldDirection.zRot(-roll);
+            }
+        };
+
+        Optional<ConsolePicker.Pick> asTheWorldGivesIt = ConsolePicker.pick(state, ConsoleShape.FLAT, layout,
+                eyeInWorld, hit.subtract(eyeInWorld));
+        assertEquals(lever.id(), asTheWorldGivesIt.orElseThrow().element().id(), "the bug: the part beside the one aimed at");
+
+        Vec3 eye = subLevel.point(null, net.minecraft.core.BlockPos.ZERO, eyeInWorld);
+        assertEquals(0, eye.distanceTo(eyeOverConsole), 1e-3); // the game's sine table is only so exact
+        Optional<ConsolePicker.Pick> inItsSpace = ConsolePicker.pick(state, ConsoleShape.FLAT, layout, eye, hit.subtract(eye));
+        assertEquals(button.id(), inItsSpace.orElseThrow().element().id());
+        // and a line of sight given as a direction turns with it
+        Vec3 look = subLevel.direction(null, net.minecraft.core.BlockPos.ZERO, hit.subtract(eyeInWorld));
+        assertEquals(button.id(), ConsolePicker.pick(state, ConsoleShape.FLAT, layout, eye, look).orElseThrow().element().id());
+    }
+
     @Test
     void everyPlacementIsAProperRotation() {
         for (AttachFace face : AttachFace.values())

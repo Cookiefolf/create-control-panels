@@ -81,12 +81,14 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 | Report | Source | State |
 |---|---|---|
 | A wall-mounted console has the collision box of a floor one | CF (user_bugo5qd05h8cgfli) | Author asked for version, loader and mod list; no reply yet. Not reproduced. |
-| Clicks land to the right of where the player is aiming | CF (same user) | Same: waiting for details. |
+| Clicks land to the right of where the player is aiming | CF (same user) | Waiting for details. Possibly the Sable sub-level aiming bug below, if they were on an Aeronautics vehicle; worth asking. |
+| On a Sable sub-level you have to aim slightly off a part before it highlights and reacts | The author, in-game, 2026-11-27 | Fixed 2026-11-27 (the eye was in world space and the hit in the sub-level's). The author tried it in-game on 2026-11-28: "works much better". On `main` since then. |
 | "Doesn't work on a server" | CF (noogieboogie12) | No details given; needs version, loader and what failed. |
 
 ## Still to verify
 
-- Consoles on contraptions in-game: the part highlight, hold-and-drag and sneak-scroll while moving, readouts keeping their text, trains and other contraption types
+- Consoles on contraptions in-game: contraption types other than elevators and trains (the author has tried both; trains "worked great" on 2026-11-28)
+- Sable sub-levels: whether any offset is left after the aiming fix (the author said "much better", not perfect), and a console on a Create contraption that is itself on a sub-level
 - The Actor Switch, Floor Button and Floor Readout in-game: their look, the designer's Actors and Floor steppers, the palette's second page, a switch against real drills and doors (and train doors across carriages), a Redstone Link holding the actors off, an elevator with several named floors
 - 0.2.6 CC changes and the designer reskin on 1.20.1; reskin themes other than brass
 - Weathered Iron casing in-game; the seam-line fix on joined consoles

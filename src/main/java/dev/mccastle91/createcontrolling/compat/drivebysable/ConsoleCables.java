@@ -84,8 +84,8 @@ public final class ConsoleCables {
         if (console == null || player == null)
             return null;
         Vec3 origin = Vec3.atLowerCornerOf(pos);
-        Vec3 eye = player.getEyePosition().subtract(origin);
-        Vec3 direction = player.getLookAngle();
+        Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(level, pos, player).subtract(origin);
+        Vec3 direction = dev.mccastle91.createcontrolling.util.BlockSpace.direction(level, pos, player.getLookAngle());
         // Through the point the crosshair rests on, as a click on the console is
         // read (see PanelBlock#interact): that also holds on a moving vehicle,
         // where the hit is given in the console's own space

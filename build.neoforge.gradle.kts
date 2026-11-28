@@ -39,7 +39,10 @@ repositories {
     }
     maven("https://maven.ryanhcode.dev/releases") {
         name = "Sable"
-        content { includeGroup("dev.ryanhcode.sable") }
+        content {
+            includeGroup("dev.ryanhcode.sable")
+            includeGroup("dev.ryanhcode.sable-companion")
+        }
     }
 }
 
@@ -70,6 +73,9 @@ dependencies {
     compileOnly("cc.tweaked:cc-tweaked-$mcVersion-core-api:${property("deps.cct")}") { isTransitive = false }
     runtimeOnly("cc.tweaked:cc-tweaked-$mcVersion-forge:${property("deps.cct")}") { isTransitive = false }
 
+    // Sable (physics sublevels: Create Aeronautics and others) is optional. Its companion library is the
+    // API it publishes for other mods and ships inside Sable itself, so it is only compiled against
+    compileOnly("dev.ryanhcode.sable-companion:sable-companion-common-$mcVersion:${property("deps.sablecompanion")}") { isTransitive = false }
     // Drive-By-Sable is optional: compile against the mod itself (it publishes no API jar)
     compileOnly("maven.modrinth:drive-by-sable:${property("deps.drivebysable")}") { isTransitive = false }
     // It needs Sable, a physics engine, so neither joins the dev runtime unless
