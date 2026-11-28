@@ -32,7 +32,7 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 | Labels shrink to fit their buttons; French translation shipped | GH #4 | Added on `main` after the merge. The French file predates 0.2.7: 36 lines (33 new since then, 3 that described the old blueprint) were translated by Claude and await the contributor's review. Two palette names are still cut short at the smallest size ("Bnd de tubes Nixie", "Panneau d'affichage"). Not seen in-game. |
 | Add-on API, version 1 | Author | Components with cost, options and renderer; reading and working consoles. See `docs/api.md`. |
 
-## Built after 0.2.8, awaiting the in-game check
+## Built for 0.2.9 (tag `v0.2.9`, 2026-11-28)
 
 | Feature | Source | Notes |
 |---|---|---|
