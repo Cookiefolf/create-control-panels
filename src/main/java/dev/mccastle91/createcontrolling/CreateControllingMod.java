@@ -78,6 +78,11 @@ public class CreateControllingMod {
         // Optional: likewise only loaded with Drive-By-Sable present
         if (ModList.get().isLoaded(DriveBySableCompat.MOD_ID))
             DriveBySableCompat.init();
+        // Optional: aiming at consoles on Sable's physics sub-levels; only loaded with Sable's
+        // companion classes present, which Sable itself carries
+        if (ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.sable.SableSpace.MOD_ID)
+                || ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.sable.SableSpace.COMPANION_ID))
+            dev.mccastle91.createcontrolling.compat.sable.SableSpace.init();
         //?}
         // Game tests are discovered via @GameTestHolder annotation scanning
     }

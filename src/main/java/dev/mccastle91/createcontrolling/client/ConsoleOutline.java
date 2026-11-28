@@ -43,7 +43,7 @@ public final class ConsoleOutline {
             return false;
 
         Vec3 origin = Vec3.atLowerCornerOf(pos);
-        Vec3 eye = mc.player.getEyePosition().subtract(origin);
+        Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(mc.level, pos, mc.player).subtract(origin);
         Vec3 direction = hit.getLocation().subtract(origin).subtract(eye);
         Optional<ConsolePicker.Pick> pick = ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction);
 

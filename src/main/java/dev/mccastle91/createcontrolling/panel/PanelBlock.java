@@ -387,7 +387,8 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         Optional<ConsolePicker.Pick> pick = Optional.empty();
         if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
             Vec3 origin = Vec3.atLowerCornerOf(pos);
-            Vec3 eye = player.getEyePosition().subtract(origin);
+            // on a physics sub-level the hit is in the console's own space; the eye has to be as well
+            Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(level, pos, player).subtract(origin);
             Vec3 direction = hitResult.getLocation().subtract(origin).subtract(eye);
             pick = ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction);
         }
