@@ -44,6 +44,7 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 
 | Feature | Source | Notes |
 |---|---|---|
+| Pixel density ("mixels"), first step: Actor Switch and Display Board at one texel to the pixel | Players' comments that mixed pixel sizes look jarring; the author asked for a review on 2026-11-28 and chose the order | On branch `pixel-density` (2026-11-28), not merged, not seen in-game. The Actor Switch grew from 6×4 to 8×4 px (the author's pick from a preview): Create's own 2×4 arrows either side of a 4×4 button with a 1 px trim rim. The Display Board takes Create's flap texture texel for texel. Still open: the other parts (most need a new size to sit on whole pixels; preview in `curseforge/parts-density-preview.png`), in-world text sizes, the plate stretched on slopes. Snapping the placement grid to 1 px is parked by the author until last. |
 | Actor Switch look: button rim follows the casing, arrows flush on the plate with nothing behind them, arrow colour by dye | The author, 2026-11-28 | On `main` since 2026-11-28 (built on branch `actor-switch-look`). The author saw it in-game the same day: "This look great". |
 
 ## Planned for the main mod
