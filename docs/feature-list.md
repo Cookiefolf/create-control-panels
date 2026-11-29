@@ -40,11 +40,11 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 | Contraption consoles: part highlight, hold-and-drag and sneak-scroll | Follow-up to the contraption work | Stage 3, built 2026-11-26 on the same branch. Aiming follows the console where it is drawn, between ticks. Nothing of it has been seen in-game. |
 | Contraption Controls as console parts: Actor Switch (with a frequency that holds the actors stopped), Floor Button, Floor Readout | The author, 2026-11-26 | Same branch. Researched from Create's source, proposed by Claude, approved by the author with the frequency added ("if it causes problems we can take it out"). The author tried them on 2026-11-27: the floor parts' function is "great" and so are the two palette pages. Reworked the same day at their request: the Actor Switch looks like Create's top plate (square button, red arrows) and takes its actor as an item in a designer slot; floor numbers are drawn like Create's, light or dark; Label is back on the first page. The rework has not been seen in-game. On 2026-11-27 the author said the rework looks and works great, and asked for one more thing, built the same day and not yet seen: with no actor selected, on an elevator, the Actor Switch is Create's floor selector (scrollable floor name, white for the current floor, orange for the others, press to go). |
 
-## Built after 0.2.9, awaiting the in-game check
+## Built after 0.2.9
 
 | Feature | Source | Notes |
 |---|---|---|
-| Actor Switch look: button rim follows the casing, arrows flush on the plate with nothing behind them, arrow colour by dye | The author, 2026-11-28 | Branch `actor-switch-look`. Checked only as an offline composite of the new arrow sheet. |
+| Actor Switch look: button rim follows the casing, arrows flush on the plate with nothing behind them, arrow colour by dye | The author, 2026-11-28 | On `main` since 2026-11-28 (built on branch `actor-switch-look`). The author saw it in-game the same day: "This look great". |
 
 ## Planned for the main mod
 
