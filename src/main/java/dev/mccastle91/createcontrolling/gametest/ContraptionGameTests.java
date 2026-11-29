@@ -277,9 +277,9 @@ public class ContraptionGameTests {
         upper.setPos(6, 2);
         upper.setFloor(2);
         FloorReadoutElement readout = PanelElements.FLOOR_READOUT.create();
-        readout.setPos(2, 8);
+        readout.setPos(2, 11);
         ActorSwitchElement selector = PanelElements.ACTOR_SWITCH.create();
-        selector.setPos(9, 2);
+        selector.setPos(2, 6);
         selector.setOn(false);
         build(helper, ground, upper, readout, selector);
         helper.setBlock(FLOOR_CONTACT.above(), AllBlocks.ELEVATOR_CONTACT.getDefaultState()

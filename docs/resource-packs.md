@@ -18,8 +18,9 @@ The Console Designer, the frequency chooser and the dial window are built from s
 | `button_green.png` | 16×16 | 1, 1, 1, 1 | ...switched on |
 | `button_green_hover.png` | 16×16 | 1, 1, 1, 1 | ...switched on, under the mouse |
 | `button_disabled.png` | 16×16 | 1, 1, 1, 1 | ...that can't be pressed |
-| `slider_track.png` | 16×8 | 1, 0, 1, 0 | The angle slider's track. The middle repeats. |
-| `slider_handle.png` | 16×14 | 1, 2, 1, 2 | The slider's handle. The middle repeats. |
+| `slider_track.png` | 16×8 | 1, 0, 1, 0 | The track of every slider: angle, front height, and an analog part's limits. The middle repeats. |
+| `slider_blocked.png` | 16×8 | 0, 0, 0, 0 | The hatching laid over a stretch of track the handle can't reach: front heights the angle rules out, values outside the limits. It repeats. Its top and bottom rows are clear, so the track's edge shows through. |
+| `slider_handle.png` | 16×14 | 1, 2, 1, 2 | A slider's handle. The middle repeats. |
 | `slider_handle_hover.png` | 16×14 | 1, 2, 1, 2 | ...under the mouse or being dragged |
 
 Each casing has a theme folder with the two textures that give its window its colour:
@@ -67,8 +68,8 @@ Each theme has two colours: `title_text` (the window title) and `accent` (sectio
 | `panel_text` | `#3D3C48` | Text on the light grey footer and inventory |
 | `button_text` | `#FFFFFF` | Button labels |
 | `button_text_disabled` | `#A0A0A0` | ...on a button that can't be pressed |
-| `slider_text` | `#442B15` | The angle on the slider's handle |
-| `slider_notch` | `#8A6A3F` | The preset marks on the slider's track |
+| `slider_text` | `#442B15` | The value on a slider's handle |
+| `slider_notch` | `#8A6A3F` | The marks on a slider's track: angle presets, every 4 px of front height, each value inside the limits |
 | `frequency_1`, `frequency_1_lit` | `#97333B`, `#C4505A` | The ring of the first frequency slot, and under the mouse |
 | `frequency_2`, `frequency_2_lit` | `#5371C6`, `#7E98E0` | The second slot |
 | `slot_hover` | `#80FFFFFF` | An inventory slot under the mouse |
@@ -118,7 +119,7 @@ These change the parts in the world (and in the dial window).
 |---|---|
 | `console_plate.png` | The standard face plate |
 | `console_plate_<dye>.png` | The plate after a dye is used on the console (15 colours; gray dye gives the standard plate) |
-| `actor_arrows.png` | The Actor Switch's arrows: Create's eight frames, in the same places as on Create's `contraption_controls_indicator.png`, white on clear. The game tints them with the part's colour |
+| `actor_switch.png` | The Actor Switch, 16 × 16, one texel to the pixel. Rows 0-7: the arrows' eight frames, four to a row, each 4 × 4 (the left arrow's 2 × 4, then the right's), white on clear; the game tints them with the part's colour. Rows 8-15: the button's dark face, a 2 × 2 tile repeated |
 | `component.png` | The plain surface every coloured cap, lens and marking is tinted from |
 
 The body takes its casing's own Create texture, the parts' metal trim the matching metal block, and display boards Create's flap display, so those follow a pack that restyles Create.

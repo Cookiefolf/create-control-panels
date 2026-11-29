@@ -116,6 +116,8 @@ public class PanelDesignerScreen extends Screen {
     /** Top of the typed-text field: a label's text, or the console's name. */
     private int fieldY;
     private int frontRowY;
+    /** "Front", beside its slider in the footer, cut short if a translation is too long for the room. */
+    private String frontCaption = "";
     /** The frequency chooser is open; the designer hides behind it. */
     private boolean choosing;
     /** An inventory item being dragged in the chooser towards a frequency slot. */
@@ -150,8 +152,8 @@ public class PanelDesignerScreen extends Screen {
     private ThemedButton guardButton;
     /** Lamps: lit by a signal, or lit without one. */
     private ThemedButton invertButton;
-    /** Knobs and sliders: - and + either side of the lowest value, then of the highest. */
-    private final List<Button> analogOnly = new ArrayList<>();
+    /** Knobs, sliders and analog levers: the lowest and highest value, as the two handles of one slider. */
+    private RangeSlider limitSlider;
     private int limitRowY;
     private final List<Button> labelOnly = new ArrayList<>();
     private final List<Button> barOnly = new ArrayList<>();
@@ -166,11 +168,11 @@ public class PanelDesignerScreen extends Screen {
     /** Set while the text box is filled from a label, which may hold more than now fits. */
     private boolean loadingLabelText;
     private AngleSlider angleSlider;
+    private FrontSlider frontSlider;
     /** Wall consoles only: which edge stands out from the wall. */
     private Button slopeButton;
     /** On a copycat console: hands the copied block back. Null on any other console. */
     private Button clearMaterialButton;
-    private final List<Button> shapeOnly = new ArrayList<>();
 
     /** Room for the text between a row's - and + buttons. */
     private static final int STEPPER_ROOM = COLUMN - 2 - 2 * 16;
@@ -274,13 +276,11 @@ public class PanelDesignerScreen extends Screen {
         selectionOnly.clear();
         colorOnly.clear();
         pulseOnly.clear();
-        analogOnly.clear();
         labelOnly.clear();
         barOnly.clear();
         readoutOnly.clear();
         boardOnly.clear();
         stripOnly.clear();
-        shapeOnly.clear();
         nameOnly.clear();
 
         // the console is shown beside the window, which moves over to make room for it
@@ -327,6 +327,7 @@ public class PanelDesignerScreen extends Screen {
         int shapeY = footerY + (ConsoleGui.FOOTER_HEIGHT - 14) / 2;
         frontRowY = shapeY;
         angleSlider = null;
+        frontSlider = null;
         slopeButton = null;
         clearButton = null;
         if (onBlueprint()) {
@@ -334,8 +335,12 @@ public class PanelDesignerScreen extends Screen {
             clearButton = button(Component.translatable("gui.create_controlling.blueprint_clear"), b -> sendClear(),
                     paletteX, shapeY, 58).tooltip(Component.translatable("gui.create_controlling.blueprint_clear.tooltip"));
         } else {
-            shapeOnly.add(button(Component.literal("-"), b -> sendFront(-0.5f), paletteX, shapeY, 14));
-            shapeOnly.add(button(Component.literal("+"), b -> sendFront(0.5f), paletteX + COLUMN - 16, shapeY, 14));
+            // the slider takes what its caption leaves of the column, and never less than FRONT_SLIDER_MIN
+            String caption = Component.translatable("gui.create_controlling.front_edge").getString();
+            int room = COLUMN - 2 - FRONT_SLIDER_MIN - FRONT_CAPTION_GAP;
+            frontCaption = font.width(caption) <= room ? caption : ConsoleGui.cutToFit(font, caption, room);
+            int captionWidth = font.width(frontCaption) + FRONT_CAPTION_GAP;
+            frontSlider = addRenderableWidget(new FrontSlider(paletteX + captionWidth, shapeY, COLUMN - 2 - captionWidth, 14));
             angleSlider = addRenderableWidget(new AngleSlider(canvasX, shapeY, CANVAS, 14));
             // a wall console can raise either edge: one more button swaps which
             if (isWall())
@@ -373,8 +378,10 @@ public class PanelDesignerScreen extends Screen {
             optionLess[i] = button(Component.literal("-"), b -> sendPartOption(row, false), sideX, rowY, 14);
             optionMore[i] = button(Component.literal("+"), b -> sendPartOption(row, true), sideX + COLUMN - 16, rowY, 14);
         }
-        limitButtons(limitRowY, "min");
-        limitButtons(limitRowY + 16, "max");
+        // the limits' caption takes the first row (see render), their slider the second
+        limitSlider = addRenderableWidget(new RangeSlider(sideX, limitRowY + 16, AnalogElement.MAX_VALUE,
+                Component.translatable("gui.create_controlling.limits.tooltip"), this::sendLimit)
+                .themed(this::theme).heldWhen(() -> held(limitSlider)));
         pulseOnly.add(button(Component.translatable("gui.create_controlling.pulse_less"), b -> adjustPulse(-5), sideX, y + 16, 58));
         pulseOnly.add(button(Component.translatable("gui.create_controlling.pulse_more"), b -> adjustPulse(5), sideX + 60, y + 16, 58));
         barOnly.add(button(Component.translatable("gui.create_controlling.length_less"), b -> adjustBarLength(-1), sideX, y + 16, 58));
@@ -431,10 +438,17 @@ public class PanelDesignerScreen extends Screen {
         }
     }
 
-    /** One limit's row: - and + at its ends, the value drawn between them (see render). */
-    private void limitButtons(int y, String key) {
-        analogOnly.add(button(Component.literal("-"), b -> adjustLimit(key, -1), sideX, y, 14));
-        analogOnly.add(button(Component.literal("+"), b -> adjustLimit(key, 1), sideX + COLUMN - 16, y, 14));
+    /** The footer's front-height slider: the least it is squeezed to by its caption, and the space between the two. */
+    private static final int FRONT_SLIDER_MIN = 64;
+    private static final int FRONT_CAPTION_GAP = 4;
+
+    /**
+     * Whether the mouse button that was pressed on {@code widget} is still
+     * down. Asked of the screen, not noted by the widget on release: before
+     * 1.20.2 a release off the widget is never passed to it.
+     */
+    private boolean held(AbstractWidget widget) {
+        return widget != null && isDragging() && getFocused() == widget;
     }
 
     private void lineButtons(List<Button> group, int row, int y) {
@@ -545,12 +559,6 @@ public class PanelDesignerScreen extends Screen {
         send(tag);
     }
 
-    private void sendFront(float delta) {
-        PanelBlockEntity panel = panel();
-        if (panel != null)
-            sendShape(panel.shape().angle(), panel.shape().frontHeight() + delta, wallReversed(panel));
-    }
-
     /** Swaps a wall console's raised edge; a flat one tips to the first preset that way. */
     private void sendSlopeSwap() {
         PanelBlockEntity panel = panel();
@@ -659,19 +667,14 @@ public class PanelDesignerScreen extends Screen {
     }
 
     /**
-     * Steps a knob's or slider's lowest or highest value. A step that would
-     * leave 0-15 or carry one limit past the other isn't sent at all (and the
-     * server refuses it anyway), so the button simply does nothing.
+     * A handle of the limits' slider moved: sets the lowest or the highest
+     * value of the selected knob, slider or analog lever. The slider never
+     * lets one handle past the other, and the server refuses a limit that
+     * would cross anyway.
      */
-    private void adjustLimit(String key, int delta) {
-        if (!(selected() instanceof AnalogElement analog))
-            return;
-        boolean lowest = key.equals("min");
-        int next = (lowest ? analog.min() : analog.max()) + delta;
-        boolean allowed = lowest ? next >= 0 && next <= analog.max()
-                : next <= AnalogElement.MAX_VALUE && next >= analog.min();
-        if (allowed)
-            sendOption(key, tag -> tag.putInt("Value", next));
+    private void sendLimit(boolean lowest, int value) {
+        if (selected() instanceof AnalogElement)
+            sendOption(lowest ? "min" : "max", tag -> tag.putInt("Value", value));
     }
 
     private void adjustPulse(int delta) {
@@ -1161,14 +1164,9 @@ public class PanelDesignerScreen extends Screen {
 
         renderFace(graphics, panel, layout);
 
-        // Front height, between its - and + in the footer; the back follows from the angle
-        int frontX = windowX + PAD, frontWidth = COLUMN - 2;
-        if (panel != null) {
-            Component front = Component.translatable("gui.create_controlling.front",
-                    formatPx(panel.shape().frontHeight()));
-            graphics.drawString(font, front, frontX + (frontWidth - font.width(front)) / 2, frontRowY + 3,
-                    StyleColor.PANEL_TEXT.argb(), false);
-        }
+        // Front height: its caption, then its slider, in the footer; the back follows from the angle
+        if (panel != null)
+            graphics.drawString(font, frontCaption, windowX + PAD, frontRowY + 3, StyleColor.PANEL_TEXT.argb(), false);
 
         if (element != null) {
             String header = Component.translatable("gui.create_controlling.element." + element.type().langId()).getString();
@@ -1189,13 +1187,9 @@ public class PanelDesignerScreen extends Screen {
                     || element instanceof ReadoutElement || !options.isEmpty())
                 graphics.drawString(font, Component.translatable("gui.create_controlling.options"),
                         sideX, optionsY, theme.accent);
-            if (element instanceof AnalogElement analog) {
-                int middle = sideX + (COLUMN - 2) / 2;
-                ConsoleGui.centeredFitted(graphics, font, Component.translatable("gui.create_controlling.limit.min", analog.min()),
-                        middle, limitRowY + 3, STEPPER_ROOM, StyleColor.TEXT.argb());
-                ConsoleGui.centeredFitted(graphics, font, Component.translatable("gui.create_controlling.limit.max", analog.max()),
-                        middle, limitRowY + 16 + 3, STEPPER_ROOM, StyleColor.TEXT.argb());
-            }
+            if (element instanceof AnalogElement && limitSlider != null)
+                graphics.drawString(font, Component.translatable("gui.create_controlling.limits",
+                        limitSlider.low(), limitSlider.high()), sideX, limitRowY + 3, StyleColor.TEXT.argb());
             if (element instanceof ReadoutElement readout)
                 for (int row = 0; row < readout.rows(); row++)
                     ConsoleGui.centeredFitted(graphics, font, rowLabel(readout, row), sideX + (COLUMN - 2) / 2,
@@ -1218,10 +1212,14 @@ public class PanelDesignerScreen extends Screen {
                 renderColorPicker(graphics, element, mouseX, mouseY);
             else
                 colorTarget = null;
-        } else if (panel != null && mouseX >= frontX + 14 && mouseX < frontX + frontWidth - 14
-                && mouseY >= frontRowY && mouseY < frontRowY + 14) {
+        } else if (panel != null && frontSlider != null && (frontSlider.isHovered() || held(frontSlider))) {
+            // shown while dragging too: the back edge's height is only told here
             graphics.renderTooltip(font, Component.translatable("gui.create_controlling.front_height",
                     formatPx(panel.shape().frontHeight()), formatPx(panel.shape().backHeight())), mouseX, mouseY);
+        } else if (limitSlider != null && limitSlider.visible && limitSlider.isHovered() && !held(limitSlider)) {
+            // not while a handle is held: it would only cover the track being dragged along
+            graphics.renderTooltip(font, font.split(Component.translatable("gui.create_controlling.limits.tooltip"), 170),
+                    mouseX, mouseY);
         }
     }
 
@@ -1404,7 +1402,12 @@ public class PanelDesignerScreen extends Screen {
         selectionOnly.forEach(w -> w.visible = element != null);
         colorOnly.forEach(w -> w.visible = element instanceof ColorableElement);
         pulseOnly.forEach(w -> w.visible = element instanceof ButtonElement);
-        analogOnly.forEach(w -> w.visible = element instanceof AnalogElement);
+        if (limitSlider != null) {
+            limitSlider.visible = element instanceof AnalogElement;
+            // while a handle is held the slider leads; otherwise it shows what the part holds
+            if (element instanceof AnalogElement analog && !held(limitSlider))
+                limitSlider.sync(analog.min(), analog.max());
+        }
         if (guardButton != null) {
             guardButton.visible = element instanceof CoveredSwitchElement;
             if (element instanceof CoveredSwitchElement guarded) {
@@ -1441,11 +1444,15 @@ public class PanelDesignerScreen extends Screen {
             wrapButton.setGreen(label.wraps());
         }
         boolean shapeable = panel != null;
-        shapeOnly.forEach(w -> w.visible = shapeable);
         if (angleSlider != null) {
             angleSlider.visible = shapeable;
-            if (panel != null && !angleSlider.isDragging())
+            if (panel != null && !held(angleSlider))
                 angleSlider.sync(panel.shape().angle());
+        }
+        if (frontSlider != null) {
+            frontSlider.visible = shapeable;
+            if (panel != null && !held(frontSlider))
+                frontSlider.sync(panel.shape().frontHeight());
         }
         if (slopeButton != null && panel != null)
             slopeButton.setMessage(Component.translatable(wallReversed(panel)
@@ -1475,12 +1482,13 @@ public class PanelDesignerScreen extends Screen {
             graphics.fill(x0 + 2, y1 - 3, x0 + 2 + fill, y1 - 2, StyleColor.PART_MARK_LIGHT.argb());
         } else if (e instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement actors) {
             // the square button with the filter's item on it, and an arrow either side in the part's colour, bright while stopped
-            int half = (y1 - y0) * 3 / 8;
+            // laid out as on the console: a quarter of the width to each arrow, the button between them
+            int quarter = (x1 - x0) / 4;
             int arrow = argb(actors.color(), actors.running() ? 0.4f : 1.0f);
-            graphics.fill(x0 + 3, cy - half + 3, x0 + 8, cy + half - 3, arrow);
-            graphics.fill(x1 - 8, cy - half + 3, x1 - 3, cy + half - 3, arrow);
-            graphics.fill(cx - half, cy - half, cx + half, cy + half, StyleColor.PART_PLAIN.argb());
-            frame(graphics, cx - half, cy - half, cx + half, cy + half, StyleColor.PART_MARK_LIGHT.argb());
+            graphics.fill(x0 + 3, y0 + 4, x0 + quarter - 3, y1 - 4, arrow);
+            graphics.fill(x1 - quarter + 3, y0 + 4, x1 - 3, y1 - 4, arrow);
+            graphics.fill(x0 + quarter, y0 + 1, x1 - quarter, y1 - 1, StyleColor.PART_PLAIN.argb());
+            frame(graphics, x0 + quarter, y0 + 1, x1 - quarter, y1 - 1, StyleColor.PART_MARK_LIGHT.argb());
             if (!actors.filter().isEmpty())
                 graphics.renderItem(actors.filter(), cx - 8, cy - 8);
         } else if (e instanceof dev.mccastle91.createcontrolling.panel.element.FloorButtonElement floor) {
@@ -1633,7 +1641,6 @@ public class PanelDesignerScreen extends Screen {
     private final class AngleSlider extends AbstractSliderButton {
 
         private static final float SNAP_TOLERANCE = 2f;
-        private boolean dragging;
         private float sentAngle = Float.NaN;
 
         AngleSlider(int x, int y, int width, int height) {
@@ -1644,10 +1651,6 @@ public class PanelDesignerScreen extends Screen {
         float angle() {
             float raw = (float) (value * ConsoleShape.MAX_ANGLE);
             return ConsoleShape.snapAngle(Math.round(raw), SNAP_TOLERANCE);
-        }
-
-        boolean isDragging() {
-            return dragging;
         }
 
         void sync(float angle) {
@@ -1679,10 +1682,11 @@ public class PanelDesignerScreen extends Screen {
             int cursorWidth = font.width(text) + 10;
             int center = x0 + 4 + (int) Math.round(value * (width - 8));
             int cx = Mth.clamp(center - cursorWidth / 2, x0, x1 - cursorWidth);
-            ConsoleGui.sliderHandle(graphics, theme, cx, y, cursorWidth, isHovered() || dragging);
+            ConsoleGui.sliderHandle(graphics, theme, cx, y, cursorWidth, isHovered() || held(this));
             graphics.drawString(font, text, cx + 5, y + 3, StyleColor.SLIDER_TEXT.argb(), false);
         }
 
+        // once let go, the handle settles onto the snapped angle with the next sync (see updateVisibility)
         @Override
         protected void applyValue() {
             float angle = angle();
@@ -1693,20 +1697,88 @@ public class PanelDesignerScreen extends Screen {
             if (panel != null)
                 sendShape(angle, panel.shape().frontHeight(), wallReversed(panel));
         }
+    }
 
-        @Override
-        public void onClick(double mouseX, double mouseY) {
-            dragging = true;
-            super.onClick(mouseX, mouseY);
+    /**
+     * The height of the console's front edge, in half pixels on a scale of the
+     * whole block (0-16 px), so a place on the track always means the same
+     * height. What the console's angle rules out is hatched, and the handle
+     * stops there: a steep console leaves little room, and a flat one can't
+     * be thinner than a pixel. Sends each change, so the console grows live
+     * behind the screen.
+     */
+    private final class FrontSlider extends AbstractSliderButton {
+
+        private float sentFront = Float.NaN;
+
+        FrontSlider(int x, int y, int width, int height) {
+            super(x, y, width, height, Component.empty(), 0);
+            updateMessage();
+        }
+
+        /** The console's angle, which decides how far the handle may go. */
+        private float consoleAngle() {
+            PanelBlockEntity panel = panel();
+            return panel == null ? 0f : panel.shape().angle();
+        }
+
+        float front() {
+            float angle = consoleAngle();
+            return Mth.clamp(snap((float) (value * ConsoleShape.BLOCK_PX)),
+                    ConsoleShape.minFront(angle), ConsoleShape.maxFront(angle));
+        }
+
+        void sync(float front) {
+            value = Mth.clamp(front / ConsoleShape.BLOCK_PX, 0, 1);
+            sentFront = front;
+            updateMessage();
         }
 
         @Override
-        public void onRelease(double mouseX, double mouseY) {
-            dragging = false;
-            // settle the handle onto the snapped angle
-            value = angle() / ConsoleShape.MAX_ANGLE;
-            updateMessage();
-            super.onRelease(mouseX, mouseY);
+        protected void updateMessage() {
+            setMessage(Component.literal(formatPx(front())));
+        }
+
+        private int trackX(float px) {
+            return getX() + 4 + Math.round(px / ConsoleShape.BLOCK_PX * (width - 8));
+        }
+
+        @Override
+        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            int x0 = getX(), x1 = x0 + width, y = getY(), top = y + 3;
+            CasingTheme theme = theme();
+            ConsoleGui.sliderTrack(graphics, theme, x0, top, width);
+            for (int quarter = 0; quarter <= 4; quarter++) {
+                int notch = trackX(quarter * ConsoleShape.BLOCK_PX / 4);
+                graphics.fill(notch, top + 1, notch + 1, top + 7, StyleColor.SLIDER_NOTCH.argb());
+            }
+            float angle = consoleAngle();
+            int lowest = trackX(ConsoleShape.minFront(angle)), highest = trackX(ConsoleShape.maxFront(angle));
+            if (ConsoleShape.minFront(angle) > 0)
+                ConsoleGui.sliderBlocked(graphics, theme, x0 + 1, top, lowest - x0 - 1);
+            if (ConsoleShape.maxFront(angle) < ConsoleShape.BLOCK_PX)
+                ConsoleGui.sliderBlocked(graphics, theme, highest + 1, top, x1 - 1 - highest - 1);
+            Component text = getMessage();
+            int cursorWidth = font.width(text) + 10;
+            int cx = Mth.clamp(trackX(front()) - cursorWidth / 2, x0, x1 - cursorWidth);
+            ConsoleGui.sliderHandle(graphics, theme, cx, y, cursorWidth, isHovered() || held(this));
+            graphics.drawString(font, text, cx + 5, y + 3, StyleColor.SLIDER_TEXT.argb(), false);
+        }
+
+        @Override
+        protected void applyValue() {
+            float front = front();
+            // the handle can't be left in the hatching; inside its room the raw place is kept,
+            // so the arrow keys' small steps still add up to the next half pixel
+            float angle = consoleAngle();
+            value = Mth.clamp(value, ConsoleShape.minFront(angle) / ConsoleShape.BLOCK_PX,
+                    ConsoleShape.maxFront(angle) / ConsoleShape.BLOCK_PX);
+            if (front == sentFront)
+                return;
+            sentFront = front;
+            PanelBlockEntity panel = panel();
+            if (panel != null)
+                sendShape(panel.shape().angle(), front, wallReversed(panel));
         }
     }
 }

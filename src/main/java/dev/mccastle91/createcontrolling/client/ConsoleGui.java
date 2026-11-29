@@ -44,6 +44,7 @@ public final class ConsoleGui {
     private static final Cut SLIDER_TRACK = new Cut("slider_track", 16, 8, 1, 0, 1, 0, true);
     private static final Cut SLIDER_HANDLE = new Cut("slider_handle", 16, 14, 1, 2, 1, 2, true);
     private static final Cut SLIDER_HANDLE_HOVER = new Cut("slider_handle_hover", 16, 14, 1, 2, 1, 2, true);
+    private static final Cut SLIDER_BLOCKED = new Cut("slider_blocked", 16, 8, 0, 0, 0, 0, true);
     private static final Cut BUTTON = button("button");
     private static final Cut BUTTON_HOVER = button("button_hover");
     private static final Cut BUTTON_GREEN = button("button_green");
@@ -126,6 +127,15 @@ public final class ConsoleGui {
     /** The slider's track, 8 px tall. */
     public static void sliderTrack(GuiGraphics graphics, @Nullable CasingTheme theme, int x, int y, int width) {
         draw(graphics, theme, SLIDER_TRACK, x, y, width, SLIDER_TRACK.height);
+    }
+
+    /**
+     * The hatching over a stretch of a slider's track that its handle can't
+     * reach: a height the console's angle rules out, the values outside a
+     * control's limits. As tall as the track, and laid over it.
+     */
+    public static void sliderBlocked(GuiGraphics graphics, @Nullable CasingTheme theme, int x, int y, int width) {
+        draw(graphics, theme, SLIDER_BLOCKED, x, y, width, SLIDER_BLOCKED.height);
     }
 
     /** The slider's handle, 14 px tall and as wide as the value it carries. */

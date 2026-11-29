@@ -22,7 +22,8 @@ import java.util.List;
  * Builds a console body as baked quads: the sloped wedge in model space
  * (see {@link ConsoleOrientation}), rotated into its placement. The sides,
  * back and bottom wear the casing texture; the face is a control plate inside
- * a 1 px frame sampled from the casing's own border. Frame edges that meet an
+ * a 1 px frame sampled from the casing's own border, both at one texel to the
+ * px however long the slope makes the face. Frame edges that meet an
  * identical neighbour are replaced by plate, so a group of consoles reads as
  * one framed surface (the inner corner of an L keeps its frame pixel). Where
  * the casing has Create connected textures, the outer walls of joined
@@ -93,7 +94,7 @@ public final class ConsoleMesh {
     private int ctIndex = -1;
     @Nullable
     private CTSpriteShiftEntry ct;
-    /** The face's extent down the slope, design px; texture v along it is spread over 0–16. */
+    /** The face's extent down the slope, design px: the design area is 0-16, a slope adds a margin at each end. */
     private float plateTop = 0, plateBottom = 16;
     /** The copied block's textures, drawn wherever the casing's would be; null for a console in its casing. */
     @Nullable
@@ -205,11 +206,14 @@ public final class ConsoleMesh {
         // a copycat console's body may be see-through (glass, the bare frame's
         // gaps): give the face an underside, or it vanishes seen through a wall
         if (skin != null)
-            quad(plate, face.normal().scale(-1),
-                    face.point(0, top, 0), 0, 0,
-                    face.point(0, bottom, 0), 0, 16,
-                    face.point(16, bottom, 0), 16, 16,
-                    face.point(16, top, 0), 16, 0);
+            for (float[] tile : plateTiles(top, bottom)) {
+                float v0 = tile[2], v1 = tile[2] + tile[1] - tile[0];
+                quad(plate, face.normal().scale(-1),
+                        face.point(0, tile[0], 0), 0, v0,
+                        face.point(0, tile[1], 0), 0, v1,
+                        face.point(16, tile[1], 0), 16, v1,
+                        face.point(16, tile[0], 0), 16, v0);
+            }
 
         // edges: frame unless an identical neighbour continues the surface. A
         // horizontal frame strip owns its corners, so the vertical ones stop
@@ -238,10 +242,14 @@ public final class ConsoleMesh {
             faceRect(casing, x, y, x + 1, y + 1, FRAME_BAND_MIN, FRAME_BAND_MIN, FRAME_BAND_MAX, FRAME_BAND_MAX);
     }
 
-    /** Plate texture spread over the whole face, however long the slope. */
+    /**
+     * Plate texture at one texel to the px, however long the slope: its 16
+     * rows lie on the 16 px design area, so parts sit on the plate's own
+     * pixel grid, and repeat into the bare margin above and below it.
+     */
     private void facePlate(TextureAtlasSprite plate, float x0, float y0, float x1, float y1) {
-        float k = 16f / (plateBottom - plateTop);
-        faceRect(plate, x0, y0, x1, y1, x0, (y0 - plateTop) * k, x1, (y1 - plateTop) * k);
+        for (float[] tile : plateTiles(y0, y1))
+            faceRect(plate, x0, tile[0], x1, tile[1], x0, tile[2], x1, tile[2] + tile[1] - tile[0]);
     }
 
     /** Horizontal frame strip: casing texture along its length, one band thick. */
@@ -249,10 +257,64 @@ public final class ConsoleMesh {
         faceRect(casing, x0, y0, x1, y1, x0, FRAME_BAND_MIN, x1, FRAME_BAND_MAX);
     }
 
-    /** Vertical frame strip, its texture spread along the whole face. */
+    /** Vertical frame strip, the casing's band at one texel to the px along the face (see {@link #frameTiles}). */
     private void faceFrameV(TextureAtlasSprite casing, float x0, float y0, float x1, float y1) {
-        float k = 16f / (plateBottom - plateTop);
-        faceRect(casing, x0, y0, x1, y1, FRAME_BAND_MIN, (y0 - plateTop) * k, FRAME_BAND_MAX, (y1 - plateTop) * k);
+        for (float[] tile : frameTiles(y0 - plateTop, y1 - plateTop, plateBottom - plateTop))
+            faceRect(casing, x0, plateTop + tile[0], x1, plateTop + tile[1],
+                    FRAME_BAND_MIN, tile[2], FRAME_BAND_MAX, tile[2] + tile[1] - tile[0]);
+    }
+
+    /** Anything thinner than this (px) isn't worth a quad. */
+    private static final float SLIVER = 1e-3f;
+
+    /**
+     * A stretch of the face down the slope, {@code y0} to {@code y1} in design
+     * px, cut where the plate's texture starts over (every 16 px, counted from
+     * the design area's top): each piece is {from, to, v at from}, v rising one
+     * texel per px. A quad can only show a run of its texture, so a face longer
+     * than the texture takes one piece per run.
+     */
+    static List<float[]> plateTiles(float y0, float y1) {
+        List<float[]> tiles = new ArrayList<>();
+        float from = y0;
+        while (y1 - from > SLIVER) {
+            float start = (float) Math.floor((from + SLIVER) / 16f) * 16f;
+            float to = Math.min(y1, start + 16f);
+            tiles.add(new float[] { from, to, Math.max(0f, from - start) });
+            from = to;
+        }
+        return tiles;
+    }
+
+    /**
+     * The same for a side frame strip, measured from the face's top end
+     * ({@code t0} to {@code t1} of a face {@code length} px long). The casing's
+     * first and last rows are its own border, so they stay at the face's two
+     * ends: rows 0-14 lie as they are from the top, the last row sits at the
+     * bottom end, and what a slope adds between them repeats rows 1-14. On a
+     * flat console that is the texture as it is.
+     */
+    static List<float[]> frameTiles(float t0, float t1, float length) {
+        List<float[]> tiles = new ArrayList<>();
+        float last = length - 1f;
+        float from = t0;
+        while (t1 - from > SLIVER) {
+            float to, v;
+            if (from < 15f - SLIVER) {
+                to = Math.min(t1, 15f);
+                v = from;
+            } else if (from >= last - SLIVER) {
+                to = t1;
+                v = 15f + Math.max(0f, from - last);
+            } else {
+                float into = (from - 15f) % 14f;
+                to = Math.min(Math.min(t1, last), from + 14f - into);
+                v = 1f + into;
+            }
+            tiles.add(new float[] { from, to, v });
+            from = to;
+        }
+        return tiles;
     }
 
     /** A rectangle of the face (design px) with the given texture region. */
