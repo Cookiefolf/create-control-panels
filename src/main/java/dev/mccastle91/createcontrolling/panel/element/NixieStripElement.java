@@ -14,9 +14,13 @@ public class NixieStripElement extends ReadoutElement {
     public static final int MIN_TUBES = 2;
     public static final int MAX_TUBES = 5;
     public static final int DEFAULT_TUBES = 4;
-    /** Tube width and the gap either side of each, px. */
+    /**
+     * Tube width and the gap between two tubes, px: whole pixels, so a tube's
+     * socket and glass sit on the face's pixel grid. The outer tubes stand at
+     * the ends of the base, with no margin.
+     */
     public static final float TUBE = 2f;
-    public static final float GAP = 0.5f;
+    public static final float GAP = 1f;
 
     /** Sign, whole part (commas only as thousands), decimals, then a unit with no digits in it. */
     private static final Pattern NUMBER =
@@ -41,7 +45,12 @@ public class NixieStripElement extends ReadoutElement {
 
     @Override
     public float widthFor(int size) {
-        return GAP + size * (TUBE + GAP);
+        return rowWidth(size);
+    }
+
+    /** The width of a row of {@code tubes} tubes, px: every nixie part's footprint. */
+    public static float rowWidth(int tubes) {
+        return tubes * (TUBE + GAP) - GAP;
     }
 
     @Override

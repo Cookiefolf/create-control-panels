@@ -402,7 +402,7 @@ public class CCPonderScenes {
 
         NixieStripElement tubes = PanelElements.NIXIE_STRIP.create();
         tubes.setSize(NixieStripElement.MAX_TUBES);
-        tubes.setPos(1.5f, 1.5f);
+        tubes.setPos(1, 1.5f);
         Spot strip = Spot.of(tubes);
         Spot board = Spot.of(PanelElements.DISPLAY_BOARD, 2, 7.5f);
 

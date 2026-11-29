@@ -41,11 +41,12 @@ public final class PanelElements {
     public static final PanelElementType<BarMeterElement> BAR_METER_V =
             PanelElementType.register("bar_meter_v", type -> new BarMeterElement(type, true), 2, 6, 0.5f);
     public static final PanelElementType<NixieElement> NIXIE =
-            PanelElementType.register("nixie", NixieElement::new, 6, 4, 3.5f);
+            PanelElementType.register("nixie", NixieElement::new, NixieStripElement.rowWidth(2), 4, 3.5f);
 
     // Readouts show text from a Display Link; each sets its own width (see ReadoutElement)
     public static final PanelElementType<NixieStripElement> NIXIE_STRIP =
-            PanelElementType.register("nixie_strip", NixieStripElement::new, 10.5f, 4, 3.5f);
+            PanelElementType.register("nixie_strip", NixieStripElement::new,
+                    NixieStripElement.rowWidth(NixieStripElement.DEFAULT_TUBES), 4, 3.5f);
     public static final PanelElementType<DisplayBoardElement> DISPLAY_BOARD =
             PanelElementType.register("display_board", DisplayBoardElement::new, 12, 6, 1f);
 
@@ -64,7 +65,8 @@ public final class PanelElements {
     public static final PanelElementType<FloorButtonElement> FLOOR_BUTTON =
             PanelElementType.register("floor_button", FloorButtonElement::new, 3, 3, 1.5f);
     public static final PanelElementType<FloorReadoutElement> FLOOR_READOUT =
-            PanelElementType.register("floor_readout", FloorReadoutElement::new, 8.5f, 4, 3.5f);
+            PanelElementType.register("floor_readout", FloorReadoutElement::new,
+                    NixieStripElement.rowWidth(FloorReadoutElement.TUBES), 4, 3.5f);
 
     private PanelElements() {
     }

@@ -741,12 +741,12 @@ class PanelEditOpsTest {
         assertTrue(apply(panel, add("button", 12, 1)));
         ReadoutElement strip = (ReadoutElement) panel.getLayout().elements().get(0);
         assertEquals(NixieStripElement.DEFAULT_TUBES, strip.size());
-        assertEquals(10.5f, strip.width());
+        assertEquals(11f, strip.width(), "four 2 px tubes, 1 px apart");
 
         assertFalse(apply(panel, readoutOption(strip, "size", 5)), "would run into the button");
-        assertEquals(10.5f, strip.width());
+        assertEquals(11f, strip.width());
         assertTrue(apply(panel, readoutOption(strip, "size", 2)));
-        assertEquals(5.5f, strip.width());
+        assertEquals(5f, strip.width());
     }
 
     @Test

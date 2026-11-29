@@ -450,16 +450,21 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
         tubes(p, font, strip, glyphs);
     }
 
-    /** A row of tubes like Create's nixie: square brass sockets, all-glass bulbs, characters floating in the middle. */
+    /**
+     * A row of tubes like Create's nixie: square brass sockets, all-glass bulbs, characters floating in the
+     * middle. Tubes and the gaps between them are whole px, so they sit on the face's pixel grid.
+     */
     private void tubes(ComponentPainter p, Font font, PanelElement element, String[] glyphs) {
         float w = element.width(), d = element.depth(), h = element.height();
         p.box(0, 0, 0, w, d, 0.5f, iron, 0xFFFFFFFF, light);
         int count = glyphs.length;
-        float tube = (w - 0.5f * (count + 1)) / count;
+        float tube = NixieStripElement.TUBE, pitch = tube + NixieStripElement.GAP;
+        // the row is as wide as the part; were it not, it would stand centred
+        float first = (w - NixieStripElement.rowWidth(count)) / 2;
         float y0 = (d - tube) / 2, y1 = y0 + tube;
         float socket = 0.9f;
         for (int i = 0; i < count; i++) {
-            float x0 = 0.5f + i * (tube + 0.5f), x1 = x0 + tube;
+            float x0 = first + i * pitch, x1 = x0 + tube;
             p.box(x0, y0, 0.5f, x1, y1, socket, brass, 0xFFFFFFFF, light);
         }
         // characters float in the middle of each tube, readable from either side: standing
@@ -470,7 +475,7 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
             if (glyphs[i].isBlank())
                 continue;
             String glyph = glyphs[i];
-            float x0 = 0.5f + i * (tube + 0.5f);
+            float x0 = first + i * pitch;
             float textWidth = font.width(glyph) * lineHeight / font.lineHeight;
             float textX = element.x() + x0 + (tube - textWidth) / 2, midY = element.y() + (y0 + y1) / 2;
             if (onWall)
@@ -483,8 +488,8 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
         // the glass last and see-through, from the socket to the top
         p.translucent(true);
         for (int i = 0; i < count; i++) {
-            float x0 = 0.5f + i * (tube + 0.5f), x1 = x0 + tube;
-            p.box(x0 + 0.1f, y0 + 0.1f, socket, x1 - 0.1f, y1 - 0.1f, h, component, StyleColor.NIXIE_GLASS.argb(), light);
+            float x0 = first + i * pitch, x1 = x0 + tube;
+            p.box(x0, y0, socket, x1, y1, h, component, StyleColor.NIXIE_GLASS.argb(), light);
         }
         p.translucent(false);
     }
