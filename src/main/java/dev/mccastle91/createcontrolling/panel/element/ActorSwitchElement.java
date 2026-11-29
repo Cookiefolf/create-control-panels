@@ -6,6 +6,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -13,7 +14,8 @@ import java.util.Map;
 
 /**
  * Create's Contraption Controls as a console part, and made to look like its
- * top plate: a square button between two red arrows. A press lets the actors
+ * top plate: a square button between two arrows, which stand straight on the
+ * console's own plate in a colour of the player's choosing. A press lets the actors
  * of the contraption the console rides (drills, saws, deployers, doors...)
  * run, or stops them; the arrows light while they are stopped. Its filter
  * names one kind of actor, as the filter of a Contraption Controls block
@@ -33,10 +35,13 @@ import java.util.Map;
  * <p>The part only holds this state. What carries the console applies it (see
  * compat/create/contraption); on a placed console it waits for the next assembly.
  */
-public class ActorSwitchElement extends ReceiverElement {
+public class ActorSwitchElement extends ReceiverElement implements ColorableElement {
 
     public static final String TAG_ON = "On";
     public static final String TAG_FILTER = "Filter";
+    public static final String TAG_COLOR = "Color";
+    /** The arrows' colour: Create's are red. */
+    public static final DyeColor DEFAULT_COLOR = DyeColor.RED;
     /** Whether a signal held the actors off when this was saved: read at assembly, before any link has spoken. */
     public static final String TAG_HELD = "Held";
     /** The filter is set like a frequency, in a third slot after the frequency's two. */
@@ -56,6 +61,7 @@ public class ActorSwitchElement extends ReceiverElement {
 
     private boolean on = true;
     private ItemStack filter = ItemStack.EMPTY;
+    private DyeColor color = DEFAULT_COLOR;
     private boolean heldWhenSaved;
     /** Runtime only; never saved. */
     private int pressTicks;
@@ -184,6 +190,16 @@ public class ActorSwitchElement extends ReceiverElement {
         this.filter = filter.isEmpty() ? ItemStack.EMPTY : filter.copyWithCount(1);
     }
 
+    @Override
+    public DyeColor color() {
+        return color;
+    }
+
+    @Override
+    public void setColor(DyeColor color) {
+        this.color = color == null ? DEFAULT_COLOR : color;
+    }
+
     /** Whether an item can be the filter: nothing (all actors), or what Create's own controls take. */
     public static boolean acceptsFilter(ItemStack stack) {
         return stack.isEmpty() || stack.is(CONTROLLED);
@@ -224,6 +240,7 @@ public class ActorSwitchElement extends ReceiverElement {
     @Override
     protected void saveOptions(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putBoolean(TAG_ON, on);
+        tag.putString(TAG_COLOR, color.getName());
         if (!filter.isEmpty())
             tag.put(TAG_FILTER, McCompat.saveStack(filter, registries));
         if (held())
@@ -233,6 +250,7 @@ public class ActorSwitchElement extends ReceiverElement {
     @Override
     protected void loadOptions(CompoundTag tag, HolderLookup.Provider registries) {
         on = !tag.contains(TAG_ON) || tag.getBoolean(TAG_ON);
+        setColor(DyeColor.byName(tag.getString(TAG_COLOR), DEFAULT_COLOR));
         setFilter(tag.contains(TAG_FILTER) ? McCompat.loadStack(tag.getCompound(TAG_FILTER), registries) : ItemStack.EMPTY);
         heldWhenSaved = tag.getBoolean(TAG_HELD);
     }

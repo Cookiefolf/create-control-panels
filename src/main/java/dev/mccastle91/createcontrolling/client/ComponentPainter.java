@@ -32,9 +32,10 @@ public final class ComponentPainter {
     public static final ResourceLocation BOARD_FRONT = McCompat.id("create", "block/flap_display_front");
     public static final ResourceLocation BOARD_SIDE = McCompat.id("create", "block/flap_display_side");
     public static final ResourceLocation BOARD_EDGE = McCompat.id("create", "block/flap_display_top");
-    /** Create's Contraption Controls: its casing and top plate, and the sheet of its arrows' eight frames. */
+    /** Create's Contraption Controls: its casing and top plate, which the actor switch's button takes its face from. */
     public static final ResourceLocation CONTROLS_PLATE = McCompat.id("create", "block/contraption_controls_frame");
-    public static final ResourceLocation CONTROLS_ARROWS = McCompat.id("create", "block/contraption_controls_indicator");
+    /** The arrows of Create's Contraption Controls alone, in white, to be tinted (see tools/actor_arrows.py). */
+    public static final ResourceLocation ACTOR_ARROWS = McCompat.id("create_controlling", "block/actor_arrows");
 
     private static final float PX = 1 / 16f;
 
@@ -98,6 +99,14 @@ public final class ComponentPainter {
      */
     public void translucent(boolean on) {
         renderType = on ? CCRenderTypes.GLASS : RenderType.solid();
+    }
+
+    /**
+     * Draws following quads with the clear texels of their texture left out
+     * (an arrow with nothing around it), or back to solid.
+     */
+    public void cutout(boolean on) {
+        renderType = on ? RenderType.cutout() : RenderType.solid();
     }
 
     // --- Geometry ------------------------------------------------------------
