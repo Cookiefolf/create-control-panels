@@ -62,7 +62,7 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
     private static final float LIFT = 0.05f;
 
     /** {@code brass} is the parts' metal trim: brass by default, but it follows the console's casing. */
-    private TextureAtlasSprite component, brass, iron, boardFront, boardSide, boardEdge;
+    private TextureAtlasSprite component, brass, iron, boardFront;
     private int light;
     /** Ceiling consoles: parts hang, so standing text turns to read from below. */
     private boolean hanging;
@@ -79,8 +79,6 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
         brass = ComponentPainter.sprite(panel.casing().trimTexture());
         iron = ComponentPainter.sprite(ComponentPainter.IRON);
         boardFront = ComponentPainter.sprite(ComponentPainter.BOARD_FRONT);
-        boardSide = ComponentPainter.sprite(ComponentPainter.BOARD_SIDE);
-        boardEdge = ComponentPainter.sprite(ComponentPainter.BOARD_EDGE);
         light = packedLight;
         AttachFace attach = state.getValue(FaceAttachedHorizontalDirectionalBlock.FACE);
         hanging = attach == AttachFace.CEILING;
@@ -309,12 +307,13 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
     }
 
     /**
-     * The top of Create's Contraption Controls at half size (in sprite px, a
-     * Create texel is half a px), without its dark plate: the square button,
+     * The top of Create's Contraption Controls cut down to the part's 8 x 4 px,
+     * at Create's own texel size and without its dark plate: a 4 x 4 button,
      * rimmed in the console's trim like every other part, with the filter's
      * item on it, and an arrow either side lying flush on the console's own
-     * plate. The arrows are Create's, in the colour the player picked: dim
-     * while the actors run and lit while they are stopped, as on Create's block.
+     * plate. The arrows are Create's, texel for texel, in the colour the
+     * player picked: dim while the actors run and lit while they are stopped,
+     * as on Create's block.
      *
      * As an elevator's floor selector it shows the picked floor's name on
      * the button, the way Create does: white while that floor is where the
@@ -322,34 +321,33 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
      * behind. The arrows rest dark and sweep while the cabin travels.
      */
     private void actorSwitch(ComponentPainter p, Font font, ActorSwitchElement part, float w, float d, float h) {
-        TextureAtlasSprite plate = ComponentPainter.sprite(ComponentPainter.CONTROLS_PLATE);
-        TextureAtlasSprite arrows = ComponentPainter.sprite(ComponentPainter.ACTOR_ARROWS);
+        TextureAtlasSprite sheet = ComponentPainter.sprite(ComponentPainter.ACTOR_SWITCH);
         int white = 0xFFFFFFFF;
-        // The sheet holds Create's eight frames of the arrows' sweep, four to a column; the two it rests on
-        // are the first of each column. A selector runs through them while the cabin travels.
+        // The sheet holds Create's eight frames of the arrows' sweep, four to a row, each 4 x 4 texels: the
+        // left arrow, then the right. The two it rests on are the first of each row. A selector runs through
+        // them while the cabin travels.
         boolean selector = !part.floorName().isEmpty();
         int frame = selector ? 0 : part.running() ? 0 : 4;
         if (selector && part.cabinTravel() != 0 && Minecraft.getInstance().level != null) {
             int step = (int) (Minecraft.getInstance().level.getGameTime() / 2 % 8);
             frame = part.cabinTravel() > 0 ? step : 7 - step;
         }
-        float u = frame < 4 ? 1 : 9, v = 0.5f + (frame % 4) * 4;
+        float u = (frame % 4) * 4, v = (frame / 4) * 4;
         int glow = frame == 0 ? light : ComponentPainter.FULL_BRIGHT;
         // the arrows lie on the console's own plate, with nothing behind them, in the part's colour
+        float arrow = 2, rim = 1;
         int tint = color(part);
         p.cutout(true);
-        p.textured(0, 0.5f, 1.5f, d - 0.5f, LIFT, arrows, u, v, u + 1.5f, v + 3, tint, glow);
-        p.textured(w - 1.5f, 0.5f, w, d - 0.5f, LIFT, arrows, u + 4.5f, v, u + 6, v + 3, tint, glow);
+        p.textured(0, 0, arrow, d, LIFT, sheet, u, v, u + 2, v + 4, tint, glow);
+        p.textured(w - arrow, 0, w, d, LIFT, sheet, u + 2, v, u + 4, v + 4, tint, glow);
         p.cutout(false);
-        // the button: a rim in the console's trim around the dark face of Create's button
-        float half = 1.525f, rim = 0.5f, cx = w / 2, cy = d / 2;
-        float top = part.isPressed() ? h * 0.45f : h;
-        p.box(cx - half, cy - half, 0, cx + half, cy + half, top, brass, white, light);
-        p.textured(cx - half + rim, cy - half + rim, cx + half - rim, cy + half - rim, top + LIFT, plate,
-                3, 10.5f, 5, 12.5f, white, light);
+        // the button: a box in the console's trim, its rim one px wide around the dark face of Create's button
+        float cx = w / 2, cy = d / 2, room = w - 2 * (arrow + rim);
+        float top = part.isPressed() ? h / 2 : h;
+        p.box(arrow, 0, 0, w - arrow, d, top, brass, white, light);
+        p.textured(arrow + rim, rim, w - arrow - rim, d - rim, top + LIFT, sheet, 2, 10, 4, 12, white, light);
         if (selector) {
             String name = part.floorName();
-            float room = 2 * (half - rim);
             float lineHeight = Math.min(1.7f, room * font.lineHeight / Math.max(1, font.width(name)));
             float x = part.x() + cx - font.width(name) * lineHeight / font.lineHeight / 2;
             float y = part.y() + cy - lineHeight * ComponentPainter.GLYPH_HEIGHT / 2;
@@ -494,7 +492,7 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
     /** No bezel: the board's own stripes run down its sides, as on Create's block. One line of text per flap row. */
     private void displayBoard(ComponentPainter p, Font font, T panel, DisplayBoardElement board) {
         float w = board.width(), d = board.depth(), h = board.height();
-        p.displayBoard(w, d, h, boardFront, boardSide, boardEdge, light);
+        p.displayBoard(w, d, h, board.rows(), boardFront, light);
         float rowDepth = d / board.rows(), room = w - 2 * BOARD_MARGIN;
         for (int row = 0; row < board.rows(); row++) {
             if (board.line(row) == ReadoutElement.NO_LINE)

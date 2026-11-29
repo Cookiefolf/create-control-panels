@@ -1475,12 +1475,13 @@ public class PanelDesignerScreen extends Screen {
             graphics.fill(x0 + 2, y1 - 3, x0 + 2 + fill, y1 - 2, StyleColor.PART_MARK_LIGHT.argb());
         } else if (e instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement actors) {
             // the square button with the filter's item on it, and an arrow either side in the part's colour, bright while stopped
-            int half = (y1 - y0) * 3 / 8;
+            // laid out as on the console: a quarter of the width to each arrow, the button between them
+            int quarter = (x1 - x0) / 4;
             int arrow = argb(actors.color(), actors.running() ? 0.4f : 1.0f);
-            graphics.fill(x0 + 3, cy - half + 3, x0 + 8, cy + half - 3, arrow);
-            graphics.fill(x1 - 8, cy - half + 3, x1 - 3, cy + half - 3, arrow);
-            graphics.fill(cx - half, cy - half, cx + half, cy + half, StyleColor.PART_PLAIN.argb());
-            frame(graphics, cx - half, cy - half, cx + half, cy + half, StyleColor.PART_MARK_LIGHT.argb());
+            graphics.fill(x0 + 3, y0 + 4, x0 + quarter - 3, y1 - 4, arrow);
+            graphics.fill(x1 - quarter + 3, y0 + 4, x1 - 3, y1 - 4, arrow);
+            graphics.fill(x0 + quarter, y0 + 1, x1 - quarter, y1 - 1, StyleColor.PART_PLAIN.argb());
+            frame(graphics, x0 + quarter, y0 + 1, x1 - quarter, y1 - 1, StyleColor.PART_MARK_LIGHT.argb());
             if (!actors.filter().isEmpty())
                 graphics.renderItem(actors.filter(), cx - 8, cy - 8);
         } else if (e instanceof dev.mccastle91.createcontrolling.panel.element.FloorButtonElement floor) {

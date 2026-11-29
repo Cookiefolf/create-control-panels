@@ -30,12 +30,11 @@ public final class ComponentPainter {
     public static final ResourceLocation COMPONENT = McCompat.id("create_controlling", "block/component");
     public static final ResourceLocation IRON = McCompat.id("create", "block/industrial_iron_block");
     public static final ResourceLocation BOARD_FRONT = McCompat.id("create", "block/flap_display_front");
-    public static final ResourceLocation BOARD_SIDE = McCompat.id("create", "block/flap_display_side");
-    public static final ResourceLocation BOARD_EDGE = McCompat.id("create", "block/flap_display_top");
-    /** Create's Contraption Controls: its casing and top plate, which the actor switch's button takes its face from. */
-    public static final ResourceLocation CONTROLS_PLATE = McCompat.id("create", "block/contraption_controls_frame");
-    /** The arrows of Create's Contraption Controls alone, in white, to be tinted (see tools/actor_arrows.py). */
-    public static final ResourceLocation ACTOR_ARROWS = McCompat.id("create_controlling", "block/actor_arrows");
+    /**
+     * The actor switch's own sheet: the arrows of Create's Contraption Controls alone, in white, to be
+     * tinted, and the dark face of its button (see tools/actor_switch.py).
+     */
+    public static final ResourceLocation ACTOR_SWITCH = McCompat.id("create_controlling", "block/actor_switch");
 
     private static final float PX = 1 / 16f;
 
@@ -173,28 +172,32 @@ public final class ComponentPainter {
 
     /**
      * A slab dressed like Create's display board, {@code w} by {@code d} and
-     * {@code h} tall from the face. The front texture's two flap rows always
-     * span the depth, repeating across the width at the same scale; the stripes
-     * run on down the sides, and the edges take the board's rim, all from the
-     * same parts of the textures as the real block's front slab.
+     * {@code h} tall from the face, at Create's own texel size: one texel of
+     * its front texture to the px. That texture is two flap rows of eight
+     * texels; a row here is as deep as the slab gives it (three px), so it
+     * takes the top of a flap row: the bright line, the flap, the dark gap
+     * under it. The same texels run on down the sides, and the far and near
+     * edges take the dark lines that border a flap row.
      */
-    public void displayBoard(float w, float d, float h, TextureAtlasSprite front, TextureAtlasSprite side,
-                             TextureAtlasSprite edge, int light) {
+    public void displayBoard(float w, float d, float h, int rows, TextureAtlasSprite front, int light) {
         int white = 0xFFFFFFFF;
-        for (float x = 0; x < w; x += d) {
-            float span = Math.min(d, w - x), v = 16 * span / d;
-            mapped(new Vector3f(x, 0, h), new Vector3f(span, 0, 0), new Vector3f(0, d, 0), new Vector3f(0, 0, 1),
-                    new float[] { 0, v, v, 0 }, new float[] { 0, 0, 16, 16 }, front, white, light);
-            mapped(new Vector3f(x, 0, 0), new Vector3f(span, 0, 0), new Vector3f(0, 0, h), new Vector3f(0, -1, 0),
-                    new float[] { 3, 3, 0, 0 }, new float[] { 0, v, v, 0 }, edge, white, light);
-            mapped(new Vector3f(x, d, 0), new Vector3f(span, 0, 0), new Vector3f(0, 0, h), new Vector3f(0, 1, 0),
-                    new float[] { 7, 7, 10, 10 }, new float[] { 0, v, v, 0 }, edge, white, light);
+        float across = Math.min(w, 16f), rowDepth = d / rows;
+        float[] along = { 0, across, across, 0 };
+        for (int row = 0; row < rows; row++) {
+            float y = row * rowDepth, v = 1 + 8 * (row % 2);
+            float[] vs = { v, v, v + rowDepth, v + rowDepth };
+            mapped(new Vector3f(0, y, h), new Vector3f(w, 0, 0), new Vector3f(0, rowDepth, 0), new Vector3f(0, 0, 1),
+                    along, vs, front, white, light);
+            // the sides fold down from the top's first and last texels
+            mapped(new Vector3f(0, y, 0), new Vector3f(0, 0, h), new Vector3f(0, rowDepth, 0), new Vector3f(-1, 0, 0),
+                    new float[] { h, 0, 0, h }, vs, front, white, light);
+            mapped(new Vector3f(w, y, 0), new Vector3f(0, 0, h), new Vector3f(0, rowDepth, 0), new Vector3f(1, 0, 0),
+                    new float[] { across - h, across, across, across - h }, vs, front, white, light);
         }
-        float[] down = { 0, 0, 16, 16 };
-        mapped(new Vector3f(0, 0, 0), new Vector3f(0, 0, h), new Vector3f(0, d, 0), new Vector3f(-1, 0, 0),
-                new float[] { 3, 0, 0, 3 }, down, side, white, light);
-        mapped(new Vector3f(w, 0, 0), new Vector3f(0, 0, h), new Vector3f(0, d, 0), new Vector3f(1, 0, 0),
-                new float[] { 13, 16, 16, 13 }, down, side, white, light);
+        mapped(new Vector3f(0, 0, 0), new Vector3f(w, 0, 0), new Vector3f(0, 0, h), new Vector3f(0, -1, 0),
+                along, new float[] { h, h, 0, 0 }, front, white, light);
+        mapped(new Vector3f(0, d, 0), new Vector3f(w, 0, 0), new Vector3f(0, 0, h), new Vector3f(0, 1, 0),
+                along, new float[] { 8, 8, 8 - h, 8 - h }, front, white, light);
     }
 
     private void face(Vector3f corner, Vector3f e1, Vector3f e2, Vector3f normal,
