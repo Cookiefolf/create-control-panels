@@ -1108,10 +1108,11 @@ public class PanelDesignerScreen extends Screen {
             return own;
         boolean active = element instanceof LampElement lamp ? lamp.brightness() > 0
                 : element.displayStrength() > 0 || element.transmittedStrength() > 0;
+        // an actor switch has no plate of its own: its colour is its arrows', drawn with its glyph
+        if (element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement)
+            return StyleColor.PART_PLAIN.argb();
         if (element instanceof ColorableElement colorable)
             return argb(colorable.color(), active ? 1.0f : 0.6f);
-        if (element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement)
-            return StyleColor.PART_BOARD.argb(); // Create's dark plate
         if (element instanceof ReceiverElement)
             return (active ? StyleColor.PART_GAUGE_ACTIVE : StyleColor.PART_GAUGE).argb(); // brass-housed gauges
         if (element instanceof DisplayBoardElement)
@@ -1473,9 +1474,9 @@ public class PanelDesignerScreen extends Screen {
             int fill = Math.round((x1 - x0 - 4) * analog.value() / 15f);
             graphics.fill(x0 + 2, y1 - 3, x0 + 2 + fill, y1 - 2, StyleColor.PART_MARK_LIGHT.argb());
         } else if (e instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement actors) {
-            // Create's top plate: the square button with the filter's item on it, an arrow either side, red while stopped
+            // the square button with the filter's item on it, and an arrow either side in the part's colour, bright while stopped
             int half = (y1 - y0) * 3 / 8;
-            int arrow = (actors.running() ? StyleColor.PART_MARK_DARK : StyleColor.NEEDLE).argb();
+            int arrow = argb(actors.color(), actors.running() ? 0.4f : 1.0f);
             graphics.fill(x0 + 3, cy - half + 3, x0 + 8, cy + half - 3, arrow);
             graphics.fill(x1 - 8, cy - half + 3, x1 - 3, cy + half - 3, arrow);
             graphics.fill(cx - half, cy - half, cx + half, cy + half, StyleColor.PART_PLAIN.argb());

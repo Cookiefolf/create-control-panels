@@ -118,6 +118,7 @@ These change the parts in the world (and in the dial window).
 |---|---|
 | `console_plate.png` | The standard face plate |
 | `console_plate_<dye>.png` | The plate after a dye is used on the console (15 colours; gray dye gives the standard plate) |
+| `actor_arrows.png` | The Actor Switch's arrows: Create's eight frames, in the same places as on Create's `contraption_controls_indicator.png`, white on clear. The game tints them with the part's colour |
 | `component.png` | The plain surface every coloured cap, lens and marking is tinted from |
 
 The body takes its casing's own Create texture, the parts' metal trim the matching metal block, and display boards Create's flap display, so those follow a pack that restyles Create.
