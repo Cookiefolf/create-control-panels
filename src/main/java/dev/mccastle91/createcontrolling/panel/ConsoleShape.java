@@ -44,11 +44,18 @@ public record ConsoleShape(float angle, float frontHeight, boolean reversed) {
     /** As {@link #of(float, float)}, rising towards the near edge when {@code reversed}. */
     public static ConsoleShape of(float angle, float frontHeight, boolean reversed) {
         float a = Mth.clamp(angle, 0f, MAX_ANGLE);
-        float rise = rise(a);
         boolean flat = a < 0.01f;
-        float minFront = flat ? MIN_FLAT_THICKNESS : 0f;
-        float maxFront = Math.max(minFront, BLOCK_PX - rise);
-        return new ConsoleShape(a, Mth.clamp(frontHeight, minFront, maxFront), reversed && !flat);
+        return new ConsoleShape(a, Mth.clamp(frontHeight, minFront(a), maxFront(a)), reversed && !flat);
+    }
+
+    /** The lowest front edge a console at {@code angle} may have, px: a flat one needs some thickness. */
+    public static float minFront(float angle) {
+        return angle < 0.01f ? MIN_FLAT_THICKNESS : 0f;
+    }
+
+    /** The highest front edge a console at {@code angle} may have, px: the back edge stays inside the block. */
+    public static float maxFront(float angle) {
+        return Math.max(minFront(angle), BLOCK_PX - rise(Mth.clamp(angle, 0f, MAX_ANGLE)));
     }
 
     /** The shape a fresh console starts with on {@code face}: walls start flat. */

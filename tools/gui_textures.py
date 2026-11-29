@@ -3,7 +3,7 @@
     python tools/gui_textures.py
 
 Writes textures/gui/console/: the parts every window shares (frame, footer
-panel, slot, text field, buttons, the angle slider), and a title bar and a
+panel, slot, text field, buttons, the sliders), and a title bar and a
 body tile for each theme in <theme>/. The colours here are the ones the
 screens were drawn in before they had textures, so the mod's own look is
 unchanged; a resource pack replaces any of these files to restyle it (see
@@ -146,6 +146,13 @@ def main():
     c.fill(1, 2, 15, 6, 0x2B1A14)
     c.tile(1, 3, 15, 5, checker, 0x23120C)
     c.save('slider_track.png')
+    # the part of a track the handle can't reach: grey hatching, as on the lanes of Create's
+    # Threshold Switch menu before Create 6. Rows 0 and 7 are clear, so the track's own edge shows through
+    c = Canvas(16, 8)
+    for y in range(1, 7):
+        for x in range(16):
+            c.fill(x, y, x + 1, y + 1, 0x3A3A3A if (x + y) % 4 < 2 else 0x4C4C4C)
+    c.save('slider_blocked.png')
     for name, face in (('slider_handle', 0xFBDC7D), ('slider_handle_hover', 0xFFEB8C)):
         c = Canvas(16, 14)
         c.fill(0, 0, 16, 14, 0x704630)
