@@ -164,6 +164,46 @@ public class CabinetGameTests {
         helper.succeed();
     }
 
+    /** A click with a console's own casing parts it from its neighbour at the nearest edge, and joins them again. */
+    @GameTest(template = EMPTY)
+    public void aClickWithItsOwnCasingPartsAConsoleFromItsNeighbour(GameTestHelper helper) {
+        for (int x = 0; x < 5; x++)
+            for (int z = 0; z < 5; z++)
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE.defaultBlockState());
+        BlockState flat = CCContent.CONTROL_PANEL.getDefaultState()
+                .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR);
+        BlockPos[] row = { new BlockPos(1, 1, 1), new BlockPos(2, 1, 1), new BlockPos(3, 1, 1) };
+        for (BlockPos pos : row) {
+            helper.setBlock(pos, flat);
+            ((PanelBlockEntity) helper.getBlockEntity(pos)).setShape(ConsoleShape.FLAT);
+            ((PanelBlockEntity) helper.getBlockEntity(pos)).markLayoutChanged();
+        }
+        PanelBlock block = CCContent.CONTROL_PANEL.get();
+        var level = helper.getLevel();
+        BlockPos first = helper.absolutePos(row[0]), middle = helper.absolutePos(row[1]), last = helper.absolutePos(row[2]);
+        helper.runAfterDelay(2, () -> {
+            check(PanelBlock.joinedConsoles(level, first, 16).size() == 3, "Three flat consoles in a row did not join");
+            // near the middle console's east edge: it lets go of the last one, and only of that
+            Vec3 east = Vec3.atLowerCornerOf(middle).add(15.5 / 16, 2 / 16.0, 0.5);
+            check(block.toggleEdge(level, middle, null, east), "The edge was not parted");
+            check(PanelBlock.joinedConsoles(level, first, 16).size() == 2, "Parting one edge did not leave two joined");
+            check(PanelBlock.joinedConsoles(level, last, 16).size() == 1, "The parted console is still joined");
+            check(!helper.getBlockState(row[1]).getValue(PanelBlock.CONNECT_E)
+                    && !helper.getBlockState(row[2]).getValue(PanelBlock.CONNECT_W)
+                    && helper.getBlockState(row[1]).getValue(PanelBlock.CONNECT_W), "The wrong edges changed");
+            // it stays parted through a neighbour update, and joins again from the other console's side
+            level.blockUpdated(middle, level.getBlockState(middle).getBlock());
+            check(PanelBlock.joinedConsoles(level, last, 16).size() == 1, "A parted edge joined again by itself");
+            Vec3 west = Vec3.atLowerCornerOf(last).add(0.5 / 16, 2 / 16.0, 0.5);
+            check(block.toggleEdge(level, last, null, west), "The edge was not joined again");
+            check(PanelBlock.joinedConsoles(level, first, 16).size() == 3, "The consoles did not join again");
+            // an edge with no console beside it has nothing to part
+            check(!block.toggleEdge(level, first, null, Vec3.atLowerCornerOf(first).add(0.5 / 16, 2 / 16.0, 0.5)),
+                    "An edge with no neighbour was toggled");
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = EMPTY)
     public void joinedCabinetsOpenTogetherAndTheEmbeddedOneIsAWholeBlock(GameTestHelper helper) {
         // two single doors hinged on their outer sides: one wide pair

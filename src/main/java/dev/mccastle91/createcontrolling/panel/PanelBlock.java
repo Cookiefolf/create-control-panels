@@ -209,6 +209,18 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         if (!neighbor.is(this) || neighbor.getValue(FACE) != state.getValue(FACE)
                 || neighbor.getValue(FACING) != state.getValue(FACING))
             return false;
+        // an edge a player has parted stays parted; a diagonal neighbour is only
+        // part of the surface if it is joined to both consoles between
+        if (mx == 0 || mz == 0) {
+            if (sealedBetween(level, pos, other, mx, mz))
+                return false;
+        } else {
+            Vec3 a = orientation.rotate(new Vec3(mx, 0, 0)), b = orientation.rotate(new Vec3(0, 0, mz));
+            BlockPos besideA = pos.offset((int) Math.round(a.x), (int) Math.round(a.y), (int) Math.round(a.z));
+            BlockPos besideB = pos.offset((int) Math.round(b.x), (int) Math.round(b.y), (int) Math.round(b.z));
+            if (sealedBetween(level, other, besideA, 0, -mz) || sealedBetween(level, other, besideB, -mx, 0))
+                return false;
+        }
         // cabinets join only where their doors make sense together
         if (cabinet() != null && !doorsAt(level, pos).joins(doorsAt(level, other), mx))
             return false;
@@ -283,6 +295,58 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         return ConsoleShape.defaultFor(state.getValue(FACE));
     }
 
+    /** The index in {@link #EDGES} of the edge a step along model x or z crosses. */
+    private static int edgeIndex(int mx, int mz) {
+        return mz < 0 ? 0 : mz > 0 ? 1 : mx < 0 ? 2 : 3;
+    }
+
+    /** Whether the edge between two consoles, {@code to} a step (mx, mz) from {@code from}, was parted by a player on either side. */
+    private static boolean sealedBetween(BlockGetter level, BlockPos from, BlockPos to, int mx, int mz) {
+        int edge = edgeIndex(mx, mz);
+        return level.getBlockEntity(from) instanceof PanelBlockEntity a && a.edgeSealed(edge)
+                || level.getBlockEntity(to) instanceof PanelBlockEntity b && b.edgeSealed(edge ^ 1);
+    }
+
+    /**
+     * Parts the console at {@code pos} from the one beside it, or joins them
+     * again: whichever edge of the face the click is nearest to. Server side.
+     * Tells {@code player}, if there is one, what happened. Returns false if
+     * there is no console of the same kind and placement on that side.
+     */
+    public boolean toggleEdge(Level level, BlockPos pos, @org.jetbrains.annotations.Nullable Player player, Vec3 hitLocation) {
+        BlockState state = level.getBlockState(pos);
+        if (level.isClientSide || !state.is(this) || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+            return false;
+        Vec3 onFace = PanelFaceGeometry.of(state, panel.shape()).toFace(hitLocation.subtract(Vec3.atLowerCornerOf(pos)));
+        double[] toEdge = { onFace.y, 16 - onFace.y, onFace.x, 16 - onFace.x };
+        int edge = 0;
+        for (int i = 1; i < toEdge.length; i++)
+            if (toEdge[i] < toEdge[edge])
+                edge = i;
+        Vec3 d = ConsoleOrientation.of(state).rotate(new Vec3(EDGE_STEPS[edge][0], 0, EDGE_STEPS[edge][1]));
+        BlockPos other = pos.offset((int) Math.round(d.x), (int) Math.round(d.y), (int) Math.round(d.z));
+        BlockState neighbor = level.getBlockState(other);
+        if (!neighbor.is(this) || neighbor.getValue(FACE) != state.getValue(FACE)
+                || neighbor.getValue(FACING) != state.getValue(FACING)
+                || !(level.getBlockEntity(other) instanceof PanelBlockEntity beside)) {
+            tell(player, "edge_none");
+            return false;
+        }
+        boolean parted = panel.edgeSealed(edge) || beside.edgeSealed(edge ^ 1);
+        panel.setEdgeSealed(edge, !parted);
+        beside.setEdgeSealed(edge ^ 1, false);
+        refreshConnections(level, pos);
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.ITEM_FRAME_ROTATE_ITEM,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, parted ? 1.1f : 0.8f);
+        tell(player, parted ? "edge_joined" : "edge_parted");
+        return true;
+    }
+
+    private static void tell(@org.jetbrains.annotations.Nullable Player player, String key) {
+        if (player != null)
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("gui.create_controlling." + key), true);
+    }
+
     private static DoorStyle doorsAt(BlockGetter level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.doorStyle() : DoorStyle.DEFAULT;
     }
@@ -313,14 +377,21 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
 
     /**
      * Right-click with a Create casing re-dresses the console; the old casing
-     * comes back. Returns true if the item was one that dresses this console.
+     * comes back. With the casing it already wears, the click instead parts
+     * the console from the one beside it at the nearest edge, or joins them
+     * again (see {@link #toggleEdge}). Returns true if the item was one that
+     * dresses this console.
      */
     protected boolean applyCasing(ItemStack stack, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         ConsoleCasing casing = ConsoleCasing.byItemId(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
         if (casing == null || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
             return false;
-        if (panel.casing() == casing || level.isClientSide)
+        if (level.isClientSide)
             return true;
+        if (panel.casing() == casing) {
+            toggleEdge(level, pos, player, hit.getLocation());
+            return true;
+        }
         ConsoleCasing previous = panel.casing();
         panel.setCasing(casing);
         if (!player.getAbilities().instabuild) {

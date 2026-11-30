@@ -24,6 +24,8 @@ import org.jetbrains.annotations.Nullable;
  * included), asked of the Copycat Step. Right-clicking with a block applies
  * it; with a different block, swaps it and hands the old one back; with the
  * same block again, turns it (a log's axis). The designer removes it.
+ * A Copycat Panel, the casing it was made from, parts it from the console
+ * beside it or joins them again, as a console's own casing does on any console.
  */
 public class CopycatConsoleBlock extends WrenchablePanelBlock {
 
@@ -92,6 +94,12 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
 
     @Override
     protected boolean applyCasing(ItemStack stack, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        // a Copycat Panel is this console's own casing: like any console's, it parts or joins the nearest edge
+        if (stack.is(AllBlocks.COPYCAT_PANEL.get().asItem())) {
+            if (!level.isClientSide)
+                toggleEdge(level, pos, player, hit.getLocation());
+            return true;
+        }
         BlockState material = acceptedMaterial(level, pos, stack, hit);
         if (material == null || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
             return false;

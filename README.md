@@ -76,6 +76,7 @@ Jars land in `versions/<version>/build/libs/`. The 1.20.1 jar there is the reobf
 - The designer's part list has **two pages**; the arrows under it turn them. The three contraption parts are on the second.
 - **Labels** never draw past their own width. Turn on **Wrap** in the designer to let one run onto up to three lines; the text box stops taking characters once the label is full. **Bar meters** come as two parts, like sliders: a horizontal one filling left to right and a vertical one filling from the bottom.
 - **Lamps can be inverted**: select a Lamp or Big Lamp in the designer and switch **Lit: with signal** to **Lit: without signal**. It is then fully lit with no signal, dimmer the stronger the signal, and dark at full strength.
+- **Right-click a console with the casing it already wears** (a Copycat Panel for the Copycat Console) to part it from the console beside it: aim near the edge you want to part, and the two stop joining there. The same click joins them again. It works on every kind of console, cabinets included.
 - **Right-click a console with a dye** to paint its face plate that colour. One dye is used up. Gray dye puts the standard plate back, and it works on the Copycat Console too. The colour stays with the console when it is broken or picked up.
 - Breaking a console keeps its design.
 - A **Console Blueprint** holds a design and is a designer of its own:

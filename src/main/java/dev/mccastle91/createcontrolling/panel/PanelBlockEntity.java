@@ -50,6 +50,7 @@ public class PanelBlockEntity extends BlockEntity {
     public static final String TAG_DISPLAY_TEXT = "T";
     public static final String TAG_NAME = "Name";
     public static final String TAG_DOORS = "Doors";
+    public static final String TAG_SEALED = "Sealed";
     public static final int MAX_NAME_LENGTH = 32;
 
     private PanelLayout layout = new PanelLayout();
@@ -65,6 +66,13 @@ public class PanelBlockEntity extends BlockEntity {
     private BlockState material;
     /** The item that block was applied with; it comes back when the block is swapped or removed. */
     private net.minecraft.world.item.ItemStack materialItem = net.minecraft.world.item.ItemStack.EMPTY;
+
+    /**
+     * The edges a player has parted from the console beside them, one bit
+     * each in the order of {@code PanelBlock}'s edges (model n, s, w, e). An
+     * edge is parted if either console says so. Not kept on the console's item.
+     */
+    private int sealedEdges;
 
     /** How a cabinet is shut; an ordinary console has no doors and never saves this. */
     private DoorStyle doorStyle = DoorStyle.DEFAULT;
@@ -155,6 +163,21 @@ public class PanelBlockEntity extends BlockEntity {
 
     public ConsoleCasing casing() {
         return casing;
+    }
+
+    /** Whether this console keeps the given edge (0-3: model n, s, w, e) from joining its neighbour. */
+    public boolean edgeSealed(int edge) {
+        return (sealedEdges & 1 << edge) != 0;
+    }
+
+    /** Parts an edge from its neighbour or lets it join again; the caller refreshes the connections. */
+    public void setEdgeSealed(int edge, boolean sealed) {
+        int updated = sealed ? sealedEdges | 1 << edge : sealedEdges & ~(1 << edge);
+        if (updated == sealedEdges)
+            return;
+        sealedEdges = updated;
+        setChanged();
+        syncToClients();
     }
 
     /** The cabinet this console is, or null for an ordinary one. */
@@ -815,6 +838,8 @@ public class PanelBlockEntity extends BlockEntity {
         // by a contraption is rebuilt from this data, and no Display Link reaches it there
         if (savingToItem)
             return;
+        if (sealedEdges != 0)
+            tag.putInt(TAG_SEALED, sealedEdges);
         ListTag lines = new ListTag();
         displayLines.forEach((line, text) -> {
             CompoundTag entry = new CompoundTag();
@@ -832,6 +857,8 @@ public class PanelBlockEntity extends BlockEntity {
         BlockState previousMaterial = material;
         net.minecraft.world.item.DyeColor previousPlate = plateColor;
         // every full save and update tag of a cabinet carries its doors
+        // every full save and update tag carries the parted edges when there are any
+        sealedEdges = tag.getInt(TAG_SEALED);
         DoorStyle previousDoors = doorStyle;
         doorStyle = DoorStyle.byId(tag.getString(TAG_DOORS));
         // every full save and update tag carries the plate's dye when it has one

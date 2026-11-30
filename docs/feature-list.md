@@ -17,7 +17,7 @@ The author moved security into the main mod (2026-11-29): "having a separate pan
 | 5 | Key switch component (added to this update by the author; the only lockable thing on ordinary consoles), doors and locks on contraptions, computer functions, API hook, Ponder, docs | To do |
 
 - Joining (the author, 2026-11-29): above and below only with the same doors and swing; side by side only two single doors hinged on their outer sides. There must never be a door hanging in the air.
-- **Open question:** the author floated unjoining panels by hand for every console type (click with the casing already applied to step through which sides join). Claude suggested aiming at the edge to seal instead of stepping through combinations; awaiting the author's answer. Not built.
+- Parting consoles by hand, every console type (the author's idea; they chose Claude's aim-at-the-edge version over stepping through combinations, 2026-11-29): a click with the casing the console already wears parts it from its neighbour at the nearest edge, and joins them again. Built; game test on both versions; **not seen in-game**.
 - Rim walls stay 1 px; thinner walls only if that turns out to be a problem.
 - The author asked for a toggle in the blueprint designer to highlight the outer pixels a cabinet can't take. Not needed as asked: parts were already kept to 1..15 px on every console, which is exactly the cabinet's recess. To be confirmed with the author.
 - **Unlikely:** per-component locks (GH #3): the author doesn't like them.

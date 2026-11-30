@@ -34,7 +34,8 @@ import java.util.Set;
 public final class AnalogDrag {
 
     /** Items whose right-click on a console means something else. */
-    private static final Set<String> TOOLS = Set.of("create:wrench", "create:clipboard", "create:display_link");
+    private static final Set<String> TOOLS = Set.of("create:wrench", "create:clipboard", "create:display_link",
+            "create:copycat_panel");
 
     /**
      * Drive-By-Sable's Cable and Cable Cutter: with one in hand a click on a
