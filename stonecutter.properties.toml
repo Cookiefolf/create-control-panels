@@ -27,6 +27,13 @@ deps.cct = "1.121.0"
 # for 1.20.1 and the API of the core it ships with
 deps.valkyrienskies = "2.4.11"
 deps.vscore = "1.1.0+cf208d8b56"
+# Optional: console parts as Drive-By-Wire wire endpoints on ships (Forge 1.20.1 only).
+# Compiled against the mod itself: it publishes no API jar. 0.1.1 is on CurseForge only, so this
+# is its CurseForge file id (drivebywire-1.20.1-0.1.1.jar); on the dev runtime with -Pships
+deps.drivebywire = "7714757"
+# 0.1.0, the newest on Modrinth, has an older channel interface that is supported too;
+# -Pships -PoldWires runs with it
+deps.drivebywire_old = "0.1.0"
 # Kotlin for Forge, which Valkyrien Skies runs on; only on the dev runtime with -Pships
 deps.kotlinforforge = "4.11.0"
 # Its addon that builds ships; -Pships only

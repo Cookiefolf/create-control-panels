@@ -37,10 +37,12 @@ public final class AnalogDrag {
     private static final Set<String> TOOLS = Set.of("create:wrench", "create:clipboard", "create:display_link");
 
     /**
-     * Drive-By-Sable's Cable and Cable Cutter: with one in hand a click on a
-     * part wires it (see compat/drivebysable), so the console leaves the part alone.
+     * Drive-By-Sable's Cable and Cable Cutter, Drive-By-Wire's Wire and Wire
+     * Cutter: with one in hand a click on a part wires it (see compat/drivebysable
+     * and compat/drivebywire), so the console leaves the part alone.
      */
-    private static final Set<String> CABLE_TOOLS = Set.of("drivebysable:cable", "drivebysable:cable_cutter");
+    private static final Set<String> CABLE_TOOLS = Set.of("drivebysable:cable", "drivebysable:cable_cutter",
+            "drivebywire:wire", "drivebywire:wire_cutter");
 
     /** The knob or slider under the crosshair, and the console it is on. */
     public record Aim(BlockPos pos, AnalogElement element) {

@@ -63,7 +63,7 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 
 | Feature | Source | Notes |
 |---|---|---|
-| Original Drive-By-Wire and its Sable port | CF and YouTube (scaleshapes) | 0.2.7 supports Drive-By-Sable only, on 1.21.1. The requester asked for both. |
+| Drive-By-Wire's Sable port | CF and YouTube (scaleshapes) | 0.2.7 supports Drive-By-Sable on 1.21.1; the original Drive-By-Wire (1.20.1, Valkyrien Skies) was built on 2026-11-29, see below. Its Sable port has no public source and is still not supported. The requester asked for both. |
 | Trim chosen per component | Earlier note | Left out when trim started following the casing. |
 | Stop marks for Min/Max on the analog lever | Earlier note | Knobs and sliders have them; the lever doesn't. |
 | Ponder scene for the copycat console and for cables | Earlier note | Scenes don't mention either yet. |
@@ -98,6 +98,7 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 
 - Consoles on contraptions in-game: contraption types other than elevators and trains (the author has tried both; trains "worked great" on 2026-11-28)
 - Valkyrien Skies ships (0.2.10, `runClient -Pships` on 1.20.1): the highlight on the aimed part, clicks, hold-and-drag, sneak-scroll and the clipboard, on a ship that is turned and one that is moving
+- Drive-By-Wire in-game (`runClient -Pships` on 1.20.1): picking a control with the Wire and the channel it shows, scrolling through the controls, ending a wire on a lamp and removing it again, the seventh lamp being refused, the Wire Cutter
 - Sable sub-levels: whether any offset is left after the aiming fix (the author said "much better", not perfect), and a console on a Create contraption that is itself on a sub-level
 - The Actor Switch, Floor Button and Floor Readout in-game: their look, the designer's Actors and Floor steppers, the palette's second page, a switch against real drills and doors (and train doors across carriages), a Redstone Link holding the actors off, an elevator with several named floors
 - 0.2.6 CC changes and the designer reskin on 1.20.1; reskin themes other than brass
@@ -112,6 +113,7 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 - Joined consoles as one CC peripheral (CF, Bobster71): 0.2.6
 - Camouflage (CF, verdis): Copycat Console, 0.2.7. The face plate part of that request is under "Planned".
 - Drive-By-Sable cables (CF, scaleshapes): 0.2.7
+- Original Drive-By-Wire wires on Valkyrien Skies ships, 1.20.1 (CF, scaleshapes; the author asked for it on 2026-11-29): 0.2.10 (the author tested it in the dev client on 2026-11-29). Six wired lamps or meters per console.
 - Button and part sounds (CF): 0.2.6
 - Hold-and-drag for knobs and sliders, optional dial window (CF, three users): 0.2.5
 - Vertical bar meter, guarded switch z-fighting (CF, glitchtechscience): 0.2.5 / 0.2.6

@@ -34,6 +34,7 @@ v1 (phases 1–8 below) was the flat-panel version. **v2** redesigns it towards 
 | Drive-By-Sable (optional) | not available | built against r2.1.0 |
 | Sable (optional: consoles on physics sub-levels, Create Aeronautics) | not available | built against Sable Companion 1.6.0 |
 | Valkyrien Skies (optional: consoles on ships) | built against 2.4.11 | built against a development build (2.4.12); it has no 1.21.1 release yet |
+| Drive-By-Wire (optional: wires on Valkyrien Skies ships) | built against 0.1.1; 0.1.0 works too | not available |
 | Java | 17 | 21 |
 
 6.0.8 is the newest Create release published for both Minecraft versions, so it's the shared minimum. The companion versions match what each Create release bundles. All versions live in [stonecutter.properties.toml](stonecutter.properties.toml).
@@ -48,7 +49,8 @@ Gradle needs a JDK 17+ to run (`JAVA_HOME`); the per-version JDKs (17 and 21) ar
 ./gradlew :1.20.1-forge:runClient        # dev client, 1.20.1
 ./gradlew :1.21.1-neoforge:runGametest   # in-world integration tests (also :1.20.1-forge:)
 ./gradlew :1.21.1-neoforge:runGametest -Pcables   # the same with Drive-By-Sable, Sable and Create Aeronautics loaded (also runClient)
-./gradlew :1.20.1-forge:runGametest -Pships       # the same with Valkyrien Skies and Eureka (its ship helm) loaded (also runClient)
+./gradlew :1.20.1-forge:runGametest -Pships       # the same with Valkyrien Skies, Eureka (its ship helm) and Drive-By-Wire loaded (also runClient)
+./gradlew :1.20.1-forge:runGametest -Pships -PoldWires   # with Drive-By-Wire 0.1.0 in place of 0.1.1
 ```
 
 Jars land in `versions/<version>/build/libs/`. The 1.20.1 jar there is the reobfuscated one to ship; dev runs keep their worlds under `run/<version>/`.
@@ -69,6 +71,7 @@ Jars land in `versions/<version>/build/libs/`. The 1.20.1 jar there is the reobf
 - **Show live text** with a Display Link: mount a **Nixie Strip** (2–5 tubes, one line) or a **Display Board** (always two rows, each with its own line), and set which line each uses in the designer. Right-click the console with a Display Link, place the link on any Create display source, then open the link and pick that line. Anything a Display Link can read works, including sources from other mods. Tubes show one character each: numbers lose decimals, then their unit, to fit, and show dashes if they still can't. Long board text shrinks, then is cut off.
 - **Wire it to a computer** (optional, needs [CC: Tweaked](https://tweaked.cc/)): see [Computers](#computers-cc-tweaked) below.
 - **Wire it with cables** (optional, needs [Drive-By-Sable](https://modrinth.com/mod/drive-by-sable), 1.21.1 only): see [Cables](#cables-drive-by-sable) below.
+- **Wire it on a ship** (optional, needs [Drive-By-Wire](https://www.curseforge.com/minecraft/mc-mods/drive-by-wire) and Valkyrien Skies, 1.20.1 only): see [Wires](#wires-drive-by-wire) below.
 - **On a Sable sub-level** (an airship or anything else Create Aeronautics builds; NeoForge 1.21.1) a console is aimed at and used as it is on the ground: the part under the crosshair is the one that highlights and reacts, however the vehicle is turned.
 - **On a Valkyrien Skies ship** (Forge 1.20.1) the same holds: the part under the crosshair is the one that highlights and reacts, however the ship is turned (from 0.2.10).
 - **On an elevator, a train or any other Create contraption** a console keeps working. Its controls stay on their frequencies, its lamps and meters keep following theirs, and you use its parts while it moves just as on a placed one: the part you aim at is outlined, use presses a button or flips a switch, holding use on a knob, slider or analog lever drags it (a tap steps it up), and sneak-use or sneak-scroll steps it. To change the design, take the contraption apart first; the designer, casings, dyes and blueprints only work on a placed console. Readouts keep the text they showed when the contraption was assembled, because a Display Link can't reach a moving console.
@@ -137,7 +140,21 @@ With [Drive-By-Sable](https://modrinth.com/mod/drive-by-sable) installed (NeoFor
 - The cable has to be aimed at a part; the bare face of a console takes none. Each part shows as its own channel, named after the part with a short code, such as `Knob 3FA2`. The code stays with the part however the console is edited.
 - Removing a part in the designer drops its cables (the cable items are not returned). Breaking the console is handled by Drive-By-Sable like any other block.
 
-This is built against Drive-By-Sable r2.1.0. It uses that mod's internal classes, since it publishes no API, so a later Drive-By-Sable update may need a matching update here. The original Drive-By-Wire and its own Sable port are not supported.
+This is built against Drive-By-Sable r2.1.0. It uses that mod's internal classes, since it publishes no API, so a later Drive-By-Sable update may need a matching update here. The original Drive-By-Wire is supported on 1.20.1 (see [Wires](#wires-drive-by-wire)); its own Sable port is not.
+
+## Wires (Drive-By-Wire)
+
+With [Drive-By-Wire](https://www.curseforge.com/minecraft/mc-mods/drive-by-wire) installed (Forge 1.20.1; it works on Valkyrien Skies ships only), the parts of a console on a ship can be wired, much as with Drive-By-Sable's cables on 1.21.1. No frequency is needed.
+
+- Hold Drive-By-Wire's **Wire**, aim at a **control** (button, switch, knob, slider, lever) and use it: the console is the source and that control its channel. Scrolling steps through the console's other controls. Then use the block face the wire should end on, as with any Drive-By-Wire source; it carries whatever the control sends, 0 to 15.
+- To end a wire on a **lamp, meter or nixie readout**, aim at that part and use the Wire on it. The source can be a console control or anything else Drive-By-Wire wires from (a lever, a controller hub). The same click again takes that wire away.
+- **A console takes wires on at most six of its lamps and meters.** Drive-By-Wire only knows the six faces of a block as places a wire can end, so each wired part borrows one; the wire is drawn to that face of the console, not to the part. Taking a part's last wire away frees its face.
+- A part that also has a frequency keeps using it: a control sends on both, and a lamp or meter shows whichever is stronger, the wire or the frequency.
+- While you hold the Wire or the Wire Cutter, clicking a part only wires it: knobs, sliders and the rest don't move.
+- Each control shows as its own channel, named after the part with a short code, such as `Knob 3FA2`. The code stays with the part, so wires stay where you put them when the design changes around them.
+- Removing a part in the designer, or breaking the console, drops its wires. The Wire Cutter on a console removes the wires that start at its controls, as on any source.
+
+This is built against Drive-By-Wire 0.1.1 (on CurseForge) and also answers the older interface of 0.1.0 (the newest on Modrinth). It uses that mod's internal classes, since it publishes no API, so a later Drive-By-Wire update may need a matching update here. Drive-By-Wire's own port to Sable is not supported.
 
 ## Config
 

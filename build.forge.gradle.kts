@@ -35,9 +35,13 @@ repositories {
         name = "CC: Tweaked"
         content { includeGroup("cc.tweaked") }
     }
-    exclusiveContent {
-        forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
-        filter { includeGroup("maven.modrinth") }
+    maven("https://api.modrinth.com/maven") {
+        name = "Modrinth"
+        content { includeGroup("maven.modrinth") }
+    }
+    maven("https://cursemaven.com") {
+        name = "Curse Maven"
+        content { includeGroup("curse.maven") }
     }
     maven("https://thedarkcolour.github.io/KotlinForForge/") {
         name = "Kotlin for Forge"
@@ -78,6 +82,9 @@ dependencies {
     // publishes no API jar of its own, and against the API of its core
     modCompileOnly("org.valkyrienskies:valkyrienskies-120-forge:${property("deps.valkyrienskies")}") { isTransitive = false }
     compileOnly("org.valkyrienskies.core:api:${property("deps.vscore")}") { isTransitive = false }
+    // Drive-By-Wire (wires on Valkyrien Skies ships) is optional: compiled against the mod itself,
+    // which publishes no API jar (see compat/drivebywire)
+    modCompileOnly("curse.maven:drive-by-wire-1192722:${property("deps.drivebywire")}") { isTransitive = false }
     // It needs Kotlin for Forge and runs a physics engine, so it only joins the dev runtime
     // when asked for: add -Pships to runClient or runGametest (see ShipGameTests)
     if (providers.gradleProperty("ships").isPresent) {
@@ -87,6 +94,11 @@ dependencies {
         // is left out: it brings game tests of its own that Forge registers in any dev runtime,
         // client included, and they fail there and stop the game from starting
         modRuntimeOnly("maven.modrinth:eureka:${property("deps.eureka")}") { isTransitive = false }
+        // -PoldWires swaps in Drive-By-Wire 0.1.0, whose channel interface is the older one
+        if (providers.gradleProperty("oldWires").isPresent)
+            modRuntimeOnly("maven.modrinth:drive-by-wire:${property("deps.drivebywire_old")}") { isTransitive = false }
+        else
+            modRuntimeOnly("curse.maven:drive-by-wire-1192722:${property("deps.drivebywire")}") { isTransitive = false }
     }
     // Create's mixins need MixinExtras at runtime; its release jar bundles it
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${property("deps.mixinextras")}")!!)
