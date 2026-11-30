@@ -8,6 +8,7 @@ import dev.mccastle91.createcontrolling.panel.ConsoleShape;
 import dev.mccastle91.createcontrolling.panel.PanelBlock;
 import dev.mccastle91.createcontrolling.panel.PanelBlockEntity;
 import dev.mccastle91.createcontrolling.panel.PanelFaceGeometry;
+import dev.mccastle91.createcontrolling.util.BlockSpace;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -15,6 +16,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+
+import org.joml.Matrix3f;
+import org.joml.Matrix4d;
+import org.joml.Matrix4dc;
+import org.joml.Matrix4f;
 
 import java.util.Optional;
 
@@ -43,12 +49,22 @@ public final class ConsoleOutline {
             return false;
 
         Vec3 origin = Vec3.atLowerCornerOf(pos);
-        Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(mc.level, pos, mc.player).subtract(origin);
-        Vec3 direction = hit.getLocation().subtract(origin).subtract(eye);
+        Vec3 eye = BlockSpace.eye(mc.level, pos, mc.player).subtract(origin);
+        Vec3 direction = BlockSpace.point(mc.level, pos, hit.getLocation()).subtract(origin).subtract(eye);
         Optional<ConsolePicker.Pick> pick = ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction);
 
         poseStack.pushPose();
-        poseStack.translate(origin.x - camera.x, origin.y - camera.y, origin.z - camera.z);
+        Matrix4dc toWorld = BlockSpace.toWorld(mc.level, pos);
+        if (toWorld == null) {
+            poseStack.translate(origin.x - camera.x, origin.y - camera.y, origin.z - camera.z);
+        } else {
+            // a ship's block is drawn where the ship stands, not at its far-off plot: put together
+            // in doubles, since a plot's coordinates are too large for the pose's floats
+            Matrix4f placed = new Matrix4f(new Matrix4d().translate(-camera.x, -camera.y, -camera.z)
+                    .mul(toWorld).translate(origin.x, origin.y, origin.z));
+            poseStack.last().pose().mul(placed);
+            poseStack.last().normal().mul(new Matrix3f(placed));
+        }
         Lines lines = new Lines(buffers.getBuffer(RenderType.lines()), poseStack.last());
         if (pick.isPresent())
             box(lines, PanelFaceGeometry.of(state, panel.shape()), pick.get().box());

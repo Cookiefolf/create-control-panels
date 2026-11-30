@@ -39,14 +39,18 @@ public final class CCContent {
         }).register();
     }
 
-    // With Drive-By-Sable installed the consoles are built as its cable
-    // endpoints (see compat/drivebysable); its classes load in no other case
+    // With Drive-By-Sable installed (1.21.1) the consoles are built as its cable
+    // endpoints (see compat/drivebysable), with Drive-By-Wire (1.20.1) as its wire
+    // sources (see compat/drivebywire); their classes load in no other case
 
     private static WrenchablePanelBlock consoleBlock(BlockBehaviour.Properties properties) {
         //? if neoforge {
         if (net.neoforged.fml.ModList.get().isLoaded(DriveBySableCompat.MOD_ID))
             return DriveBySableCompat.consoleBlock(properties);
-        //?}
+        //?} else {
+        /*if (net.minecraftforge.fml.ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.MOD_ID))
+            return dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.consoleBlock(properties);
+        *///?}
         return new WrenchablePanelBlock(properties);
     }
 
@@ -54,7 +58,10 @@ public final class CCContent {
         //? if neoforge {
         if (net.neoforged.fml.ModList.get().isLoaded(DriveBySableCompat.MOD_ID))
             return DriveBySableCompat.copycatConsoleBlock(properties);
-        //?}
+        //?} else {
+        /*if (net.minecraftforge.fml.ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.MOD_ID))
+            return dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.copycatConsoleBlock(properties);
+        *///?}
         return new CopycatConsoleBlock(properties);
     }
 

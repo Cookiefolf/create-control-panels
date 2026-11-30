@@ -83,7 +83,14 @@ public class CreateControllingMod {
         if (ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.sable.SableSpace.MOD_ID)
                 || ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.sable.SableSpace.COMPANION_ID))
             dev.mccastle91.createcontrolling.compat.sable.SableSpace.init();
-        //?}
+        //?} else {
+        /*// Optional: likewise only loaded with Drive-By-Wire present
+        if (ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.MOD_ID))
+            dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.init();
+        *///?}
+        // Optional: aiming at consoles on Valkyrien Skies ships; only loaded with that mod present
+        if (ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.valkyrienskies.ShipSpace.MOD_ID))
+            dev.mccastle91.createcontrolling.compat.valkyrienskies.ShipSpace.init();
         // Game tests are discovered via @GameTestHolder annotation scanning
     }
 

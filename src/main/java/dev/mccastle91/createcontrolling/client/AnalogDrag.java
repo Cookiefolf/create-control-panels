@@ -38,10 +38,12 @@ public final class AnalogDrag {
             "create:copycat_panel");
 
     /**
-     * Drive-By-Sable's Cable and Cable Cutter: with one in hand a click on a
-     * part wires it (see compat/drivebysable), so the console leaves the part alone.
+     * Drive-By-Sable's Cable and Cable Cutter, Drive-By-Wire's Wire and Wire
+     * Cutter: with one in hand a click on a part wires it (see compat/drivebysable
+     * and compat/drivebywire), so the console leaves the part alone.
      */
-    private static final Set<String> CABLE_TOOLS = Set.of("drivebysable:cable", "drivebysable:cable_cutter");
+    private static final Set<String> CABLE_TOOLS = Set.of("drivebysable:cable", "drivebysable:cable_cutter",
+            "drivebywire:wire", "drivebywire:wire_cutter");
 
     /** The knob or slider under the crosshair, and the console it is on. */
     public record Aim(BlockPos pos, AnalogElement element) {
@@ -61,7 +63,7 @@ public final class AnalogDrag {
             return null;
         Vec3 origin = Vec3.atLowerCornerOf(pos);
         Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(mc.level, pos, mc.player).subtract(origin);
-        Vec3 direction = hit.getLocation().subtract(origin).subtract(eye);
+        Vec3 direction = dev.mccastle91.createcontrolling.util.BlockSpace.point(mc.level, pos, hit.getLocation()).subtract(origin).subtract(eye);
         var pick = ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction);
         if (pick.isEmpty() || !(pick.get().element() instanceof AnalogElement analog))
             return null;

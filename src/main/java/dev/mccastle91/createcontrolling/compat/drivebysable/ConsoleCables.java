@@ -92,7 +92,7 @@ public final class ConsoleCables {
         HitResult hit = player.pick(player.blockInteractionRange() + 1, 1f, false);
         if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK
                 && blockHit.getBlockPos().equals(pos))
-            direction = hit.getLocation().subtract(origin).subtract(eye);
+            direction = dev.mccastle91.createcontrolling.util.BlockSpace.point(level, pos, hit.getLocation()).subtract(origin).subtract(eye);
         return ConsolePicker.pick(console.getBlockState(), console.shape(), console.getLayout(), eye, direction,
                         CableChannels::wirable)
                 .map(picked -> CableChannels.of(console.getLayout(), picked.element().id()))
