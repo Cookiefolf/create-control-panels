@@ -44,6 +44,13 @@ repositories {
             includeGroup("dev.ryanhcode.sable-companion")
         }
     }
+    maven("https://maven.valkyrienskies.org") {
+        name = "Valkyrien Skies"
+        content {
+            includeGroup("org.valkyrienskies")
+            includeGroup("org.valkyrienskies.core")
+        }
+    }
 }
 
 dependencies {
@@ -76,6 +83,10 @@ dependencies {
     // Sable (physics sublevels: Create Aeronautics and others) is optional. Its companion library is the
     // API it publishes for other mods and ships inside Sable itself, so it is only compiled against
     compileOnly("dev.ryanhcode.sable-companion:sable-companion-common-$mcVersion:${property("deps.sablecompanion")}") { isTransitive = false }
+    // Valkyrien Skies is optional (see compat/valkyrienskies): compiled against the mod, which
+    // publishes no API jar of its own, and against the API of its core
+    compileOnly("org.valkyrienskies:valkyrienskies-1-21-1-forge:${property("deps.valkyrienskies")}") { isTransitive = false }
+    compileOnly("org.valkyrienskies.core:api:${property("deps.vscore")}") { isTransitive = false }
     // Drive-By-Sable is optional: compile against the mod itself (it publishes no API jar)
     compileOnly("maven.modrinth:drive-by-sable:${property("deps.drivebysable")}") { isTransitive = false }
     // It needs Sable, a physics engine, so neither joins the dev runtime unless

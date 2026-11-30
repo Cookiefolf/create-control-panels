@@ -31,7 +31,7 @@ public final class SableSpace implements BlockSpace.Mapper {
     }
 
     public static void init() {
-        BlockSpace.MAPPER = new SableSpace();
+        BlockSpace.install(new SableSpace());
     }
 
     @Override

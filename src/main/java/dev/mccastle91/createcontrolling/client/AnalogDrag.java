@@ -60,7 +60,7 @@ public final class AnalogDrag {
             return null;
         Vec3 origin = Vec3.atLowerCornerOf(pos);
         Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(mc.level, pos, mc.player).subtract(origin);
-        Vec3 direction = hit.getLocation().subtract(origin).subtract(eye);
+        Vec3 direction = dev.mccastle91.createcontrolling.util.BlockSpace.point(mc.level, pos, hit.getLocation()).subtract(origin).subtract(eye);
         var pick = ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction);
         if (pick.isEmpty() || !(pick.get().element() instanceof AnalogElement analog))
             return null;
