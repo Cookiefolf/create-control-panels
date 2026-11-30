@@ -91,7 +91,7 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 | A wall-mounted console has the collision box of a floor one | CF (user_bugo5qd05h8cgfli) | Author asked for version, loader and mod list; no reply yet. Not reproduced. |
 | Clicks land to the right of where the player is aiming | CF (same user) | Waiting for details. Possibly the Sable sub-level aiming bug below, if they were on an Aeronautics vehicle; worth asking. |
 | On a Sable sub-level you have to aim slightly off a part before it highlights and reacts | The author, in-game, 2026-11-27 | Fixed 2026-11-27 (the eye was in world space and the hit in the sub-level's). The author tried it in-game on 2026-11-28: "works much better". On `main` since then. |
-| On a Valkyrien Skies ship a console has no highlight and clicks land beside the part aimed at | The author, 2026-11-29 (asked for the Sable fix's counterpart) | Built 2026-11-29 on branch `valkyrien-skies` for 0.2.10 (see ARCHITECTURE "Ships"). A game test clicks a console on a real ship on 1.20.1; nothing seen in-game. |
+| On a Valkyrien Skies ship a console has no highlight and clicks land beside the part aimed at | The author, 2026-11-29 (asked for the Sable fix's counterpart) | Built 2026-11-29 on branch `valkyrien-skies` for 0.2.10 (see ARCHITECTURE "Ships"). A game test clicks a console on a real ship on 1.20.1; the author tried it in the dev client with Eureka the same day: "looks and feels great". |
 | "Doesn't work on a server" | CF (noogieboogie12) | No details given; needs version, loader and what failed. |
 
 ## Still to verify
