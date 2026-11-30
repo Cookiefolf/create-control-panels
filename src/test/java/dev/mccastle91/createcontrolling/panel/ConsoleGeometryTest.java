@@ -100,6 +100,47 @@ class ConsoleGeometryTest {
         assertEquals(button.id(), ConsolePicker.pick(state, ConsoleShape.FLAT, layout, eye, look).orElseThrow().element().id());
     }
 
+    /**
+     * Two vehicle mods can be installed together (Sable and Valkyrien Skies
+     * on 1.21.1): their mappers follow one another, each leaving alone what
+     * is not on one of its own vehicles, and the first that knows where a
+     * block is drawn says so.
+     */
+    @Test
+    void mappersOfTwoModsFollowOneAnother() {
+        dev.mccastle91.createcontrolling.util.BlockSpace.Mapper before = dev.mccastle91.createcontrolling.util.BlockSpace.MAPPER;
+        org.joml.Matrix4d drawnAt = new org.joml.Matrix4d().translate(1, 2, 3);
+        try {
+            dev.mccastle91.createcontrolling.util.BlockSpace.install(shifting(new Vec3(1, 0, 0), null));
+            dev.mccastle91.createcontrolling.util.BlockSpace.install(shifting(new Vec3(0, 1, 0), drawnAt));
+            net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.ZERO;
+            assertEquals(new Vec3(1, 1, 0), dev.mccastle91.createcontrolling.util.BlockSpace.point(null, pos, Vec3.ZERO));
+            assertEquals(new Vec3(1, 1, 0), dev.mccastle91.createcontrolling.util.BlockSpace.direction(null, pos, Vec3.ZERO));
+            assertEquals(drawnAt, dev.mccastle91.createcontrolling.util.BlockSpace.toWorld(null, pos));
+        } finally {
+            dev.mccastle91.createcontrolling.util.BlockSpace.MAPPER = before;
+        }
+    }
+
+    private static dev.mccastle91.createcontrolling.util.BlockSpace.Mapper shifting(Vec3 by, org.joml.Matrix4dc drawnAt) {
+        return new dev.mccastle91.createcontrolling.util.BlockSpace.Mapper() {
+            @Override
+            public Vec3 point(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, Vec3 worldPoint) {
+                return worldPoint.add(by);
+            }
+
+            @Override
+            public Vec3 direction(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, Vec3 worldDirection) {
+                return worldDirection.add(by);
+            }
+
+            @Override
+            public org.joml.Matrix4dc toWorld(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+                return drawnAt;
+            }
+        };
+    }
+
     @Test
     void everyPlacementIsAProperRotation() {
         for (AttachFace face : AttachFace.values())

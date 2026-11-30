@@ -33,6 +33,7 @@ v1 (phases 1–8 below) was the flat-panel version. **v2** redesigns it towards 
 | CC: Tweaked (optional) | built against 1.121.0 | built against 1.121.0 |
 | Drive-By-Sable (optional) | not available | built against r2.1.0 |
 | Sable (optional: consoles on physics sub-levels, Create Aeronautics) | not available | built against Sable Companion 1.6.0 |
+| Valkyrien Skies (optional: consoles on ships) | built against 2.4.11 | built against a development build (2.4.12); it has no 1.21.1 release yet |
 | Java | 17 | 21 |
 
 6.0.8 is the newest Create release published for both Minecraft versions, so it's the shared minimum. The companion versions match what each Create release bundles. All versions live in [stonecutter.properties.toml](stonecutter.properties.toml).
@@ -47,6 +48,7 @@ Gradle needs a JDK 17+ to run (`JAVA_HOME`); the per-version JDKs (17 and 21) ar
 ./gradlew :1.20.1-forge:runClient        # dev client, 1.20.1
 ./gradlew :1.21.1-neoforge:runGametest   # in-world integration tests (also :1.20.1-forge:)
 ./gradlew :1.21.1-neoforge:runGametest -Pcables   # the same with Drive-By-Sable, Sable and Create Aeronautics loaded (also runClient)
+./gradlew :1.20.1-forge:runGametest -Pships       # the same with Valkyrien Skies and Eureka (its ship helm) loaded (also runClient)
 ```
 
 Jars land in `versions/<version>/build/libs/`. The 1.20.1 jar there is the reobfuscated one to ship; dev runs keep their worlds under `run/<version>/`.
@@ -68,6 +70,7 @@ Jars land in `versions/<version>/build/libs/`. The 1.20.1 jar there is the reobf
 - **Wire it to a computer** (optional, needs [CC: Tweaked](https://tweaked.cc/)): see [Computers](#computers-cc-tweaked) below.
 - **Wire it with cables** (optional, needs [Drive-By-Sable](https://modrinth.com/mod/drive-by-sable), 1.21.1 only): see [Cables](#cables-drive-by-sable) below.
 - **On a Sable sub-level** (an airship or anything else Create Aeronautics builds; NeoForge 1.21.1) a console is aimed at and used as it is on the ground: the part under the crosshair is the one that highlights and reacts, however the vehicle is turned.
+- **On a Valkyrien Skies ship** (Forge 1.20.1) the same holds: the part under the crosshair is the one that highlights and reacts, however the ship is turned (from 0.2.10).
 - **On an elevator, a train or any other Create contraption** a console keeps working. Its controls stay on their frequencies, its lamps and meters keep following theirs, and you use its parts while it moves just as on a placed one: the part you aim at is outlined, use presses a button or flips a switch, holding use on a knob, slider or analog lever drags it (a tap steps it up), and sneak-use or sneak-scroll steps it. To change the design, take the contraption apart first; the designer, casings, dyes and blueprints only work on a placed console. Readouts keep the text they showed when the contraption was assembled, because a Display Link can't reach a moving console.
 - **Switch a contraption's actors** with an **Actor Switch**: Create's Contraption Controls as a console part: that block's square button and arrows, set straight onto the console's plate. The button's rim follows the console's casing like every other part's trim. Pressing it lets the drills, saws, deployers, doors and other actors of the contraption the console rides run, or stops them; the arrows either side light while they are stopped. They are red, as on Create's block, until you pick another colour with **Color** in the designer. In the designer it has a third slot, **Actors**, beside its frequency's two: drag a drill, a door or another actor into it (from your inventory, or from JEI) to switch only that kind, and the item shows on the button; right-click the slot to go back to all actors. Give it a frequency and a signal on it holds the actors stopped whatever the button says, so a Redstone Link on the ground can stop a moving contraption's actors. It stays in step with Contraption Controls blocks on the same contraption, and costs one of them.
 - **On an elevator, an Actor Switch with no actor in its slot is a floor selector**, as Create's Contraption Controls are there. Its button shows a floor's name; scroll while aiming at it to pick another floor (no sneaking needed) and press it to send the cabin there. The name is white while it is the floor the cabin is called to and orange while it is not, and the arrows sweep while the cabin travels. It switches no actors then. With an actor in its slot it switches that kind on an elevator like anywhere else.

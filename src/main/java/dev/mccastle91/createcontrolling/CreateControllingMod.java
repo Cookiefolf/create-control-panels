@@ -84,6 +84,9 @@ public class CreateControllingMod {
                 || ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.sable.SableSpace.COMPANION_ID))
             dev.mccastle91.createcontrolling.compat.sable.SableSpace.init();
         //?}
+        // Optional: aiming at consoles on Valkyrien Skies ships; only loaded with that mod present
+        if (ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.valkyrienskies.ShipSpace.MOD_ID))
+            dev.mccastle91.createcontrolling.compat.valkyrienskies.ShipSpace.init();
         // Game tests are discovered via @GameTestHolder annotation scanning
     }
 
