@@ -29,6 +29,10 @@ deps.valkyrienskies = "2.4.11"
 deps.vscore = "1.1.0+cf208d8b56"
 # Kotlin for Forge, which Valkyrien Skies runs on; only on the dev runtime with -Pships
 deps.kotlinforforge = "4.11.0"
+# Its addons that build ships, and the library Clockwork needs; -Pships only
+deps.eureka = "1.20.1-forge-1.6.4"
+deps.clockwork = "1.20.1-forge-0.5.7.2"
+deps.kelvin = "1.20.1-0.5.2-forge"
 
 [neoforge."1.21.1"]
 mod.mc_compat = "[1.21.1,1.22)"
