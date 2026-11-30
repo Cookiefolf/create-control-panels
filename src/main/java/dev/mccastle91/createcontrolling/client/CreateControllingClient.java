@@ -104,8 +104,8 @@ public final class CreateControllingClient {
     private static void swapConsoleModels(ModelEvent.ModifyBakingResult event) {
         @SuppressWarnings({ "unchecked", "rawtypes" })
         Map<Object, BakedModel> models = (Map) event.getModels();
-        swapModelsOf(models, CCContent.CONTROL_PANEL.get());
-        swapModelsOf(models, CCContent.COPYCAT_CONTROL_PANEL.get());
+        for (PanelBlock console : CCContent.consoles())
+            swapModelsOf(models, console);
     }
 
     private static void swapModelsOf(Map<Object, BakedModel> models, PanelBlock block) {
@@ -120,14 +120,14 @@ public final class CreateControllingClient {
             if (model != original) {
                 // all states share one JSON model, so one generator (and one cache)
                 original = model;
-                console = new ConsoleBakedModel(model, casing);
+                console = new ConsoleBakedModel(model, casing, block.cabinet());
             }
             models.put(location, console);
         }
         ModelResourceLocation item = new ModelResourceLocation(BuiltInRegistries.ITEM.getKey(block.asItem()), "inventory");
         BakedModel itemModel = models.get(item);
         if (itemModel != null)
-            models.put(item, new ConsoleBakedModel(itemModel, casing));
+            models.put(item, new ConsoleBakedModel(itemModel, casing, block.cabinet()));
     }
 
     /** Colours and window textures a resource pack may have changed are read again on every reload. */

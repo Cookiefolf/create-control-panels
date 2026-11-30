@@ -51,6 +51,12 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     public static final BooleanProperty DIAG_SE = BooleanProperty.create("diag_se");
     public static final BooleanProperty DIAG_SW = BooleanProperty.create("diag_sw");
 
+    /** Whether a cabinet's doors stand open. Only cabinet blocks have it (see {@link #cabinet()}). */
+    public static final BooleanProperty OPEN = net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN;
+
+    /** How many joined cabinets open and shut as one. */
+    private static final int MAX_DOOR_GROUP = 64;
+
     private static final VoxelShape FALLBACK_SHAPE = Block.box(0, 0, 0, 16, 2, 16);
 
     public PanelBlock(Properties properties) {
@@ -71,6 +77,29 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     @org.jetbrains.annotations.Nullable
     public ConsoleCasing fixedCasing() {
         return null;
+    }
+
+    /**
+     * The cabinet this block is, or null for an ordinary console: a cabinet is
+     * always flat, lies at the bottom of a recess and is shut behind doors.
+     */
+    @org.jetbrains.annotations.Nullable
+    public CabinetKind cabinet() {
+        return null;
+    }
+
+    /** The cabinet a block state is of, or null if it is an ordinary console or no console at all. */
+    @org.jetbrains.annotations.Nullable
+    public static CabinetKind cabinetOf(BlockState state) {
+        return state.getBlock() instanceof PanelBlock block ? block.cabinet() : null;
+    }
+
+    /**
+     * Whether this is a cabinet with its doors shut. Its parts are then out
+     * of reach: nothing aims at them, clicks them or edits them.
+     */
+    public static boolean doorsClosed(BlockState state) {
+        return state.hasProperty(OPEN) && !state.getValue(OPEN);
     }
 
     /** The registered block entity type for consoles; set by registration. */
@@ -94,12 +123,17 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.selectionShape() : FALLBACK_SHAPE;
+        return level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.selectionShape() : fallbackShape(state);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.collisionShape() : FALLBACK_SHAPE;
+        return level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.collisionShape() : fallbackShape(state);
+    }
+
+    private VoxelShape fallbackShape(BlockState state) {
+        CabinetKind cabinet = cabinet();
+        return cabinet == null ? FALLBACK_SHAPE : ConsoleShapes.collision(state, cabinet.shape());
     }
 
     // --- Border connections -------------------------------------------------
@@ -119,7 +153,7 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     public void setPlacedBy(Level level, BlockPos pos, BlockState state,
             @org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (state.getValue(FACE) == AttachFace.WALL && level.getBlockEntity(pos) instanceof PanelBlockEntity panel
+        if (cabinet() == null && state.getValue(FACE) == AttachFace.WALL && level.getBlockEntity(pos) instanceof PanelBlockEntity panel
                 && panel.setShape(ConsoleShape.FLAT))
             panel.markLayoutChanged();
     }
@@ -238,6 +272,9 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     }
 
     private static ConsoleShape shapeAt(BlockGetter level, BlockPos pos, BlockState state) {
+        CabinetKind cabinet = cabinetOf(state);
+        if (cabinet != null)
+            return cabinet.shape();
         if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel)
             return panel.shape();
         return ConsoleShape.defaultFor(state.getValue(FACE));
@@ -355,6 +392,9 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
 
     /** Items that act on the console itself rather than on a component. */
     private boolean useSpecialItem(ItemStack stack, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        // behind shut doors only the outside can be worked on: any other click opens them
+        if (doorsClosed(level.getBlockState(pos)))
+            return applyCasing(stack, level, pos, player, hit);
         if (stack.getItem() instanceof PanelBlueprintItem) {
             PanelBlueprintItem.useOnPanel(stack, level, pos, player);
             return true;
@@ -382,8 +422,41 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         return true;
     }
 
+    /**
+     * Opens or shuts the cabinet at {@code pos} and every cabinet joined to
+     * it, with one sound. Server side; does nothing on a block without doors.
+     */
+    public static void setDoors(Level level, BlockPos pos, boolean open) {
+        if (level.isClientSide || !level.getBlockState(pos).hasProperty(OPEN))
+            return;
+        boolean any = false;
+        for (PanelBlockEntity cabinet : joinedConsoles(level, pos, MAX_DOOR_GROUP)) {
+            BlockState state = cabinet.getBlockState();
+            if (!state.hasProperty(OPEN) || state.getValue(OPEN) == open)
+                continue;
+            level.setBlock(cabinet.getBlockPos(), state.setValue(OPEN, open), Block.UPDATE_ALL);
+            any = true;
+        }
+        if (any)
+            level.playSound(null, pos, open ? net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN
+                    : net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1.15f);
+    }
+
+    /** Whether a click on an open cabinet landed on its rim or on a door leaf: that shuts it. */
+    private static boolean hitsFrame(BlockState state, CabinetKind cabinet, BlockPos pos, BlockHitResult hit) {
+        Vec3 local = hit.getLocation().subtract(Vec3.atLowerCornerOf(pos));
+        Vec3 onFace = PanelFaceGeometry.of(state, cabinet.shape()).toFace(local);
+        return CabinetGeometry.onFrame(cabinet, CabinetGeometry.Joins.of(state), onFace.x, onFace.y, onFace.z);
+    }
+
     private InteractionResult interact(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         boolean sneaking = player.isShiftKeyDown();
+        // a shut cabinet does one thing: it opens
+        if (doorsClosed(state)) {
+            setDoors(level, pos, true);
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         Optional<ConsolePicker.Pick> pick = Optional.empty();
         if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
             Vec3 origin = Vec3.atLowerCornerOf(pos);
@@ -399,6 +472,11 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
             if (level.isClientSide && CCClientHooks.OPEN_DESIGNER != null)
                 CCClientHooks.OPEN_DESIGNER.accept(pos);
             return InteractionResult.SUCCESS;
+        }
+        CabinetKind cabinet = cabinet();
+        if (pick.isEmpty() && cabinet != null && hitsFrame(state, cabinet, pos, hitResult)) {
+            setDoors(level, pos, false);
+            return InteractionResult.sidedSuccess(level.isClientSide);
         }
         if (pick.isEmpty() || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
             return InteractionResult.PASS;

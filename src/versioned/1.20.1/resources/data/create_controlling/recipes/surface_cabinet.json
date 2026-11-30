@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "SCS"
+  ],
+  "key": {
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "C": {
+      "item": "create_controlling:control_panel"
+    }
+  },
+  "result": {
+    "item": "create_controlling:surface_cabinet",
+    "count": 1
+  }
+}

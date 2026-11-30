@@ -53,7 +53,9 @@ public final class ConsoleOutline {
         if (pick.isPresent())
             box(lines, PanelFaceGeometry.of(state, panel.shape()), pick.get().box());
         else
-            body(lines, ConsoleOrientation.of(state), panel.shape());
+            // a cabinet is outlined as the box it is with its doors shut
+            body(lines, ConsoleOrientation.of(state),
+                    panel.cabinet() != null ? panel.cabinet().bodyShape() : panel.shape());
         poseStack.popPose();
         return true;
     }

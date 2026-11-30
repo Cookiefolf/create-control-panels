@@ -33,6 +33,7 @@ public class CreatePanelBlockEntity extends PanelBlockEntity implements IHaveGog
     public static final ModelProperty<ConsoleCasing> CASING_PROPERTY = new ModelProperty<>();
     public static final ModelProperty<BlockState> MATERIAL_PROPERTY = new ModelProperty<>();
     public static final ModelProperty<net.minecraft.world.item.DyeColor> PLATE_PROPERTY = new ModelProperty<>();
+    public static final ModelProperty<DoorStyle> DOORS_PROPERTY = new ModelProperty<>();
 
     private static final int MAX_GOGGLE_LINES = 8;
     /**
@@ -53,6 +54,7 @@ public class CreatePanelBlockEntity extends PanelBlockEntity implements IHaveGog
                 .with(CASING_PROPERTY, casing())
                 .with(MATERIAL_PROPERTY, material())
                 .with(PLATE_PROPERTY, plateColor())
+                .with(DOORS_PROPERTY, doorStyle())
                 .build();
     }
 

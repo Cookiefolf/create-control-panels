@@ -171,6 +171,8 @@ public class PanelDesignerScreen extends Screen {
     private FrontSlider frontSlider;
     /** Wall consoles only: which edge stands out from the wall. */
     private Button slopeButton;
+    /** A cabinet's footer: how it is shut, in place of the shape it doesn't have. */
+    private Button doorButton;
     /** On a copycat console: hands the copied block back. Null on any other console. */
     private Button clearMaterialButton;
 
@@ -329,11 +331,17 @@ public class PanelDesignerScreen extends Screen {
         angleSlider = null;
         frontSlider = null;
         slopeButton = null;
+        doorButton = null;
         clearButton = null;
+        frontCaption = "";
         if (onBlueprint()) {
             // a drawing has no shape of its own: its footer wipes it instead
             clearButton = button(Component.translatable("gui.create_controlling.blueprint_clear"), b -> sendClear(),
                     paletteX, shapeY, 58).tooltip(Component.translatable("gui.create_controlling.blueprint_clear.tooltip"));
+        } else if (panel() != null && panel().cabinet() != null) {
+            // a cabinet has no shape to set: its footer says how it is shut instead
+            doorButton = button(Component.empty(), b -> sendDoors(), paletteX, shapeY, COLUMN - 2)
+                    .tooltip(Component.translatable("gui.create_controlling.doors.tooltip"));
         } else {
             // the slider takes what its caption leaves of the column, and never less than FRONT_SLIDER_MIN
             String caption = Component.translatable("gui.create_controlling.front_edge").getString();
@@ -549,6 +557,17 @@ public class PanelDesignerScreen extends Screen {
         tag.putFloat("Angle", angle);
         tag.putFloat("Front", front);
         tag.putBoolean("Reversed", reversed);
+        send(tag);
+    }
+
+    /** Steps a cabinet to the next way of shutting it. */
+    private void sendDoors() {
+        PanelBlockEntity panel = panel();
+        if (panel == null)
+            return;
+        CompoundTag tag = new CompoundTag();
+        tag.putString(PanelEditOps.KEY_OP, PanelEditOps.OP_SET_DOORS);
+        tag.putString("Style", panel.doorStyle().next().id());
         send(tag);
     }
 
@@ -1454,6 +1473,8 @@ public class PanelDesignerScreen extends Screen {
             if (panel != null && !held(frontSlider))
                 frontSlider.sync(panel.shape().frontHeight());
         }
+        if (doorButton != null && panel != null)
+            doorButton.setMessage(Component.translatable("gui.create_controlling.doors." + panel.doorStyle().id()));
         if (slopeButton != null && panel != null)
             slopeButton.setMessage(Component.translatable(wallReversed(panel)
                     ? "gui.create_controlling.raised_edge.bottom" : "gui.create_controlling.raised_edge.top"));

@@ -3,6 +3,9 @@ package dev.mccastle91.createcontrolling.client.model;
 import com.simibubi.create.foundation.block.connected.CTSpriteShiftEntry;
 import com.simibubi.create.foundation.block.connected.ConnectedTextureBehaviour;
 import dev.mccastle91.createcontrolling.client.ClientCompat;
+import dev.mccastle91.createcontrolling.panel.CabinetGeometry;
+import dev.mccastle91.createcontrolling.panel.CabinetKind;
+import dev.mccastle91.createcontrolling.panel.DoorStyle;
 import dev.mccastle91.createcontrolling.panel.ConsoleOrientation;
 import dev.mccastle91.createcontrolling.panel.ConsoleShape;
 import dev.mccastle91.createcontrolling.panel.PanelBlock;
@@ -32,6 +35,11 @@ import java.util.List;
  * A copycat console swaps the casing texture for a {@link Skin}: the textures
  * of the block it copies, each wedge face taking those of the world side it
  * points to. The plate stays the plate.
+ *
+ * A cabinet (see {@link CabinetKind}) is the same flat console with its walls
+ * carried up past the plate to the cabinet's front: a rim around a recess,
+ * where an ordinary console has the frame of its face, and the doors that
+ * shut it, drawn shut or swung open (see {@link CabinetGeometry}).
  *
  * Quads are packed directly in the vanilla BLOCK vertex layout, which is the
  * same on 1.20.1 and 1.21.1, and lit by the normal chunk pipeline.
@@ -77,6 +85,14 @@ public final class ConsoleMesh {
         }
     }
 
+    /**
+     * What makes a console a cabinet.
+     *
+     * @param trim the metal of the door handles: the casing's trim, as on the parts
+     */
+    public record Cabinet(CabinetKind kind, DoorStyle doors, boolean open, TextureAtlasSprite trim) {
+    }
+
     /** Lightmap value baked into a quad that glows whatever the light around it (magma, a lit lamp). */
     private static final int FULL_BRIGHT = 0xF000F0;
 
@@ -107,6 +123,9 @@ public final class ConsoleMesh {
     /** The world side whose skin the quads being emitted take, or null for the one each faces. */
     @Nullable
     private Direction skinSide;
+    /** The recess and doors to build around the face, or null for an ordinary console. */
+    @Nullable
+    private Cabinet cabinet;
 
     private ConsoleMesh(ConsoleOrientation orientation, ConsoleShape shape) {
         this.orientation = orientation;
@@ -116,7 +135,7 @@ public final class ConsoleMesh {
     public static Mesh build(ConsoleOrientation orientation, ConsoleShape shape, Connections c,
                              TextureAtlasSprite casing, @Nullable CTSpriteShiftEntry casingCt,
                              TextureAtlasSprite plate) {
-        return build(orientation, shape, c, casing, casingCt, plate, null, true, false);
+        return build(orientation, shape, c, casing, casingCt, plate, null, true, false, null);
     }
 
     /**
@@ -128,16 +147,31 @@ public final class ConsoleMesh {
     public static Mesh build(ConsoleOrientation orientation, ConsoleShape shape, Connections c,
                              TextureAtlasSprite casing, @Nullable CTSpriteShiftEntry casingCt,
                              TextureAtlasSprite plate, @Nullable Skin skin, boolean ownTextures, boolean glowingSkin) {
+        return build(orientation, shape, c, casing, casingCt, plate, skin, ownTextures, glowingSkin, null);
+    }
+
+    /** @param cabinet the recess and doors of a cabinet, whose {@code shape} is the flat console inside; or null */
+    public static Mesh build(ConsoleOrientation orientation, ConsoleShape shape, Connections c,
+                             TextureAtlasSprite casing, @Nullable CTSpriteShiftEntry casingCt,
+                             TextureAtlasSprite plate, @Nullable Skin skin, boolean ownTextures, boolean glowingSkin,
+                             @Nullable Cabinet cabinet) {
         ConsoleMesh mesh = new ConsoleMesh(orientation, shape);
+        mesh.cabinet = cabinet;
         mesh.skinLight = glowingSkin ? FULL_BRIGHT : 0;
         mesh.ct = skin == null ? casingCt : null;
         mesh.skin = skin;
         mesh.ownTextures = ownTextures;
         mesh.plateSprite = plate;
-        mesh.body(shape, c, casing);
+        // a cabinet's walls stand as high as its front, not its plate
+        mesh.body(cabinet != null ? cabinet.kind().bodyShape() : shape, c, casing);
         // the sloped face is the block's top, however steep
         mesh.skinSide = orientation.rotate(Direction.UP);
         mesh.face(shape, c, casing, plate);
+        if (cabinet != null) {
+            mesh.skinSide = null;
+            mesh.rim(cabinet.kind(), c, casing);
+            mesh.doors(cabinet, c, casing);
+        }
         return new Mesh(List.copyOf(mesh.quads), orientation.rotate(Direction.DOWN), List.copyOf(mesh.bottom));
     }
 
@@ -218,11 +252,13 @@ public final class ConsoleMesh {
         // edges: frame unless an identical neighbour continues the surface. A
         // horizontal frame strip owns its corners, so the vertical ones stop
         // short of it rather than overlapping (coplanar quads z-fight)
-        if (c.n()) facePlate(plate, 1, top, 15, top + 1); else faceFrameH(casing, 0, top, 16, top + 1);
-        if (c.s()) facePlate(plate, 1, bottom - 1, 15, bottom); else faceFrameH(casing, 0, bottom - 1, 16, bottom);
+        // (a cabinet has its rim standing where the frame would lie, see rim)
+        boolean framed = cabinet == null;
+        if (c.n()) facePlate(plate, 1, top, 15, top + 1); else if (framed) faceFrameH(casing, 0, top, 16, top + 1);
+        if (c.s()) facePlate(plate, 1, bottom - 1, 15, bottom); else if (framed) faceFrameH(casing, 0, bottom - 1, 16, bottom);
         float vTop = c.n() ? top : top + 1, vBottom = c.s() ? bottom : bottom - 1;
-        if (c.w()) facePlate(plate, 0, top + 1, 1, bottom - 1); else faceFrameV(casing, 0, vTop, 1, vBottom);
-        if (c.e()) facePlate(plate, 15, top + 1, 16, bottom - 1); else faceFrameV(casing, 15, vTop, 16, vBottom);
+        if (c.w()) facePlate(plate, 0, top + 1, 1, bottom - 1); else if (framed) faceFrameV(casing, 0, vTop, 1, vBottom);
+        if (c.e()) facePlate(plate, 15, top + 1, 16, bottom - 1); else if (framed) faceFrameV(casing, 15, vTop, 16, vBottom);
 
         // corners where both edges connect: plate if the diagonal is there too,
         // else one frame pixel — the inner corner of an L
@@ -238,7 +274,7 @@ public final class ConsoleMesh {
             return; // covered by the full-length frame strips
         if (diagonal)
             facePlate(plate, x, y, x + 1, y + 1);
-        else
+        else if (cabinet == null)
             faceRect(casing, x, y, x + 1, y + 1, FRAME_BAND_MIN, FRAME_BAND_MIN, FRAME_BAND_MAX, FRAME_BAND_MAX);
     }
 
@@ -325,6 +361,119 @@ public final class ConsoleMesh {
                 face.point(x0, y1, 0), u0, v1,
                 face.point(x1, y1, 0), u1, v1,
                 face.point(x1, y0, 0), u1, v0);
+    }
+
+    // --- Cabinet -------------------------------------------------------------
+
+    /** A corner of a quad in face coordinates: design x and y, px above the plate, and its texture px. */
+    private record Corner(float x, float y, float lift, float u, float v) {
+    }
+
+    private static Corner at(float x, float y, float lift, float u, float v) {
+        return new Corner(x, y, lift, u, v);
+    }
+
+    private void faceQuad(TextureAtlasSprite sprite, Vec3 normal, Corner a, Corner b, Corner c, Corner d) {
+        quad(sprite, normal,
+                face.point(a.x, a.y, a.lift), a.u, a.v, face.point(b.x, b.y, b.lift), b.u, b.v,
+                face.point(c.x, c.y, c.lift), c.u, c.v, face.point(d.x, d.y, d.lift), d.u, d.v);
+    }
+
+    /**
+     * The rim: on every edge that meets no other cabinet, a 1 px wall from the
+     * plate up to the cabinet's front. Its outer side is the body's own wall;
+     * here are its top, which wears the casing's own border, and its inner
+     * side, which wears the rows of the casing the outer wall has at that height.
+     */
+    private void rim(CabinetKind kind, Connections c, TextureAtlasSprite casing) {
+        float lift = kind.rimLift();
+        // texture row of the casing at the cabinet's front, and at the plate
+        float vFront = 16 - kind.frontHeight(), vPlate = 16 - kind.plateHeight();
+        Vec3 up = face.normal(), right = face.u(), down = face.v();
+        float left = c.w() ? 0 : 1, rightEnd = c.e() ? 16 : 15, top = c.n() ? 0 : 1, bottom = c.s() ? 16 : 15;
+        // the top and bottom strips own the corners, as the frame's do
+        if (!c.n()) {
+            faceQuad(casing, up, at(0, 0, lift, 0, 0), at(0, 1, lift, 0, 1), at(16, 1, lift, 16, 1), at(16, 0, lift, 16, 0));
+            faceQuad(casing, down, at(left, 1, lift, left, vFront), at(left, 1, 0, left, vPlate),
+                    at(rightEnd, 1, 0, rightEnd, vPlate), at(rightEnd, 1, lift, rightEnd, vFront));
+        }
+        if (!c.s()) {
+            faceQuad(casing, up, at(0, 15, lift, 0, 15), at(0, 16, lift, 0, 16), at(16, 16, lift, 16, 16), at(16, 15, lift, 16, 15));
+            faceQuad(casing, down.scale(-1), at(left, 15, lift, left, vFront), at(left, 15, 0, left, vPlate),
+                    at(rightEnd, 15, 0, rightEnd, vPlate), at(rightEnd, 15, lift, rightEnd, vFront));
+        }
+        if (!c.w()) {
+            faceQuad(casing, up, at(0, top, lift, 0, top), at(0, bottom, lift, 0, bottom), at(1, bottom, lift, 1, bottom), at(1, top, lift, 1, top));
+            faceQuad(casing, right, at(1, top, lift, top, vFront), at(1, top, 0, top, vPlate),
+                    at(1, bottom, 0, bottom, vPlate), at(1, bottom, lift, bottom, vFront));
+        }
+        if (!c.e()) {
+            faceQuad(casing, up, at(15, top, lift, 15, top), at(15, bottom, lift, 15, bottom), at(16, bottom, lift, 16, bottom), at(16, top, lift, 16, top));
+            faceQuad(casing, right.scale(-1), at(15, top, lift, top, vFront), at(15, top, 0, top, vPlate),
+                    at(15, bottom, 0, bottom, vPlate), at(15, bottom, lift, bottom, vFront));
+        }
+        // the inner corner of an L keeps a post of rim, as an ordinary console keeps a frame pixel there
+        for (float[] post : joins(c).posts()) {
+            float x = post[0], y = post[1];
+            faceBox(casing, new float[] { x, y, 0, x + 1, y + 1, lift },
+                    new float[] { 1, 0 }, new float[] { 1, 0 }, new float[] { -1, vPlate }, false);
+        }
+    }
+
+    private static CabinetGeometry.Joins joins(Connections c) {
+        return new CabinetGeometry.Joins(c.n(), c.s(), c.w(), c.e(), c.ne(), c.nw(), c.se(), c.sw());
+    }
+
+    /**
+     * The door leaves, shut or open, each with its handle. A leaf wears the
+     * casing as it lies across the opening when shut, and takes that texture
+     * with it as it swings; its four thin sides wear the casing's frame band.
+     */
+    private void doors(Cabinet cabinet, Connections c, TextureAtlasSprite casing) {
+        boolean open = cabinet.open();
+        for (CabinetGeometry.Leaf leaf : CabinetGeometry.leaves(cabinet.kind(), cabinet.doors(), joins(c))) {
+            // texture px from face coordinates, per axis {sign, offset}: across the leaf it is the
+            // design x the leaf has when shut, through the leaf it is the frame band
+            float[] tx, tl, ty = { 1, 0 };
+            if (!open) {
+                tx = new float[] { 1, 0 };
+                tl = new float[] { -1, leaf.doorLift() + FRAME_BAND_MIN };
+            } else if (leaf.hingeLeft()) {
+                tx = new float[] { 1, FRAME_BAND_MIN };
+                tl = new float[] { 1, leaf.hinge() - leaf.standLift() };
+            } else {
+                tx = new float[] { -1, 16 + FRAME_BAND_MIN };
+                tl = new float[] { -1, leaf.hinge() + leaf.standLift() };
+            }
+            faceBox(casing, leaf.box(open), tx, ty, tl, true);
+            faceBox(cabinet.trim(), leaf.handleBox(open), tx, ty, tl, true);
+        }
+    }
+
+    /**
+     * A box in face coordinates ({x0, y0, lift0, x1, y1, lift1}). Each face is
+     * textured by its two coordinates in the box, turned into texture px by
+     * {@code tx}, {@code ty} and {@code tl} ({sign, offset} each) and kept on
+     * the texture.
+     *
+     * @param underside whether to draw the face towards the plate (a post stands on it)
+     */
+    private void faceBox(TextureAtlasSprite sprite, float[] b, float[] tx, float[] ty, float[] tl, boolean underside) {
+        float x0 = b[0], y0 = b[1], l0 = b[2], x1 = b[3], y1 = b[4], l1 = b[5];
+        float ux0 = texel(tx, x0), ux1 = texel(tx, x1), vy0 = texel(ty, y0), vy1 = texel(ty, y1);
+        float wl0 = texel(tl, l0), wl1 = texel(tl, l1);
+        Vec3 up = face.normal(), right = face.u(), down = face.v();
+        faceQuad(sprite, up, at(x0, y0, l1, ux0, vy0), at(x0, y1, l1, ux0, vy1), at(x1, y1, l1, ux1, vy1), at(x1, y0, l1, ux1, vy0));
+        if (underside)
+            faceQuad(sprite, up.scale(-1), at(x0, y0, l0, ux0, vy0), at(x0, y1, l0, ux0, vy1), at(x1, y1, l0, ux1, vy1), at(x1, y0, l0, ux1, vy0));
+        faceQuad(sprite, right.scale(-1), at(x0, y0, l0, wl0, vy0), at(x0, y1, l0, wl0, vy1), at(x0, y1, l1, wl1, vy1), at(x0, y0, l1, wl1, vy0));
+        faceQuad(sprite, right, at(x1, y0, l0, wl0, vy0), at(x1, y1, l0, wl0, vy1), at(x1, y1, l1, wl1, vy1), at(x1, y0, l1, wl1, vy0));
+        faceQuad(sprite, down.scale(-1), at(x0, y0, l0, ux0, wl0), at(x1, y0, l0, ux1, wl0), at(x1, y0, l1, ux1, wl1), at(x0, y0, l1, ux0, wl1));
+        faceQuad(sprite, down, at(x0, y1, l0, ux0, wl0), at(x1, y1, l0, ux1, wl0), at(x1, y1, l1, ux1, wl1), at(x0, y1, l1, ux0, wl1));
+    }
+
+    private static float texel(float[] map, float coordinate) {
+        return Math.max(0f, Math.min(16f, map[0] * coordinate + map[1]));
     }
 
     // --- Packing -------------------------------------------------------------

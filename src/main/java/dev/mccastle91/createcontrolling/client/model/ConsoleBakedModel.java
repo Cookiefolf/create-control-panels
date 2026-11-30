@@ -3,7 +3,10 @@ package dev.mccastle91.createcontrolling.client.model;
 import com.simibubi.create.AllSpriteShifts;
 import com.simibubi.create.content.decoration.copycat.FilteredBlockAndTintGetter;
 import com.simibubi.create.foundation.block.connected.CTSpriteShiftEntry;
+import dev.mccastle91.createcontrolling.panel.CabinetGeometry;
+import dev.mccastle91.createcontrolling.panel.CabinetKind;
 import dev.mccastle91.createcontrolling.panel.ConsoleCasing;
+import dev.mccastle91.createcontrolling.panel.DoorStyle;
 import dev.mccastle91.createcontrolling.panel.ConsoleOrientation;
 import dev.mccastle91.createcontrolling.panel.ConsoleShape;
 import dev.mccastle91.createcontrolling.panel.CreatePanelBlockEntity;
@@ -67,7 +70,8 @@ public class ConsoleBakedModel extends BakedModelWrapper<BakedModel> {
      */
     private record Key(ConsoleOrientation orientation, ConsoleShape shape, ConsoleCasing casing,
                        ConsoleMesh.Connections connections, @Nullable BlockState material,
-                       @Nullable DyeColor plate, @Nullable RenderType layer, @Nullable ModelData context) {
+                       @Nullable DyeColor plate, @Nullable RenderType layer, @Nullable ModelData context,
+                       @Nullable CabinetKind cabinet, DoorStyle doors, boolean open) {
     }
 
     /**
@@ -90,10 +94,14 @@ public class ConsoleBakedModel extends BakedModelWrapper<BakedModel> {
     private final Map<DyeColor, TextureAtlasSprite> dyedPlateSprites = new EnumMap<>(DyeColor.class);
     /** The casing of this model's block before its block entity says otherwise, and of its item. */
     private final ConsoleCasing defaultCasing;
+    /** The cabinet this model's block is, or null for an ordinary console. */
+    @Nullable
+    private final CabinetKind cabinet;
 
-    public ConsoleBakedModel(BakedModel original, ConsoleCasing defaultCasing) {
+    public ConsoleBakedModel(BakedModel original, ConsoleCasing defaultCasing, @Nullable CabinetKind cabinet) {
         super(original);
         this.defaultCasing = defaultCasing;
+        this.cabinet = cabinet;
     }
 
     @Override
@@ -186,17 +194,21 @@ public class ConsoleBakedModel extends BakedModelWrapper<BakedModel> {
     }
 
     private Key keyFor(@Nullable BlockState state, ModelData data, @Nullable RenderType layer) {
-        if (state == null) // item
-            return new Key(ConsoleOrientation.of(AttachFace.FLOOR, Direction.NORTH), ConsoleShape.DEFAULT,
-                    defaultCasing, ConsoleMesh.Connections.NONE, null, null, null, null);
-        ConsoleShape shape = data.get(CreatePanelBlockEntity.SHAPE_PROPERTY);
+        if (state == null) // item: a cabinet is shown shut
+            return new Key(ConsoleOrientation.of(AttachFace.FLOOR, Direction.NORTH),
+                    cabinet != null ? cabinet.shape() : ConsoleShape.DEFAULT,
+                    defaultCasing, ConsoleMesh.Connections.NONE, null, null, null, null, cabinet, DoorStyle.DEFAULT, false);
+        ConsoleShape shape = cabinet != null ? cabinet.shape() : data.get(CreatePanelBlockEntity.SHAPE_PROPERTY);
+        DoorStyle doors = data.get(CreatePanelBlockEntity.DOORS_PROPERTY);
         ConsoleCasing casing = data.get(CreatePanelBlockEntity.CASING_PROPERTY);
         if (shape == null)
             shape = ConsoleShape.defaultFor(
                     state.getValue(net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock.FACE));
         return new Key(ConsoleOrientation.of(state), shape, casing == null ? defaultCasing : casing,
                 ConsoleMesh.Connections.of(state), data.get(CreatePanelBlockEntity.MATERIAL_PROPERTY),
-                data.get(CreatePanelBlockEntity.PLATE_PROPERTY), layer, data.get(WRAPPED_DATA));
+                data.get(CreatePanelBlockEntity.PLATE_PROPERTY), layer, data.get(WRAPPED_DATA),
+                cabinet, doors == null ? DoorStyle.DEFAULT : doors,
+                state.hasProperty(PanelBlock.OPEN) && state.getValue(PanelBlock.OPEN));
     }
 
     private ConsoleMesh.Mesh build(Key key) {
@@ -217,9 +229,11 @@ public class ConsoleBakedModel extends BakedModelWrapper<BakedModel> {
                     ? List.of(new ConsoleMesh.Layer(casingSprite(key.casing()), -1)) : List.of();
             skin = side -> frame;
         }
+        ConsoleMesh.Cabinet doors = key.cabinet() == null ? null : new ConsoleMesh.Cabinet(key.cabinet(),
+                key.doors(), key.open(), sprite(textureId(key.casing().trimTexture())));
         return ConsoleMesh.build(key.orientation(), key.shape(), key.connections(),
                 casingSprite(key.casing()), connectedTexture(key.casing()), plateSprite(key.plate()), skin, own,
-                glowing);
+                glowing, doors);
     }
 
     private static BakedModel modelOf(BlockState material) {

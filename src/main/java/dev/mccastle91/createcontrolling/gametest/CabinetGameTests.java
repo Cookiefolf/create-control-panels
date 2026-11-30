@@ -1,0 +1,185 @@
+package dev.mccastle91.createcontrolling.gametest;
+
+import dev.mccastle91.createcontrolling.CreateControlling;
+import dev.mccastle91.createcontrolling.panel.CabinetKind;
+import dev.mccastle91.createcontrolling.panel.ConsolePicker;
+import dev.mccastle91.createcontrolling.panel.ConsoleShape;
+import dev.mccastle91.createcontrolling.panel.CostPayer;
+import dev.mccastle91.createcontrolling.panel.DoorStyle;
+import dev.mccastle91.createcontrolling.panel.PanelBlock;
+import dev.mccastle91.createcontrolling.panel.PanelBlockEntity;
+import dev.mccastle91.createcontrolling.panel.PanelEditOps;
+import dev.mccastle91.createcontrolling.panel.PanelFaceGeometry;
+import dev.mccastle91.createcontrolling.panel.element.PanelElements;
+import dev.mccastle91.createcontrolling.panel.element.SwitchElement;
+import dev.mccastle91.createcontrolling.registry.CCContent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+//? if neoforge {
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+//?} else {
+/*import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+*///?}
+
+/**
+ * Console cabinets in a running server: a console that is always flat, in a
+ * recess, behind doors that a click opens and a click on the rim shuts.
+ */
+@GameTestHolder(CreateControlling.MOD_ID)
+@PrefixGameTestTemplate(false)
+public class CabinetGameTests {
+
+    private static final String EMPTY = "empty";
+    private static final BlockPos POS = new BlockPos(1, 1, 1);
+
+    private static void check(boolean condition, String message) {
+        if (!condition)
+            throw new GameTestAssertException(message);
+    }
+
+    private static PanelBlockEntity place(GameTestHelper helper, BlockPos pos, CabinetKind kind) {
+        for (int x = 0; x < 5; x++)
+            for (int z = 0; z < 5; z++)
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE.defaultBlockState());
+        helper.setBlock(pos, (kind == CabinetKind.SURFACE ? CCContent.SURFACE_CABINET : CCContent.EMBEDDED_CABINET)
+                .getDefaultState().setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR));
+        if (!(helper.getBlockEntity(pos) instanceof PanelBlockEntity cabinet))
+            throw new GameTestAssertException("Cabinet block entity missing at " + pos);
+        return cabinet;
+    }
+
+    /** A click from above at a point of the cabinet's face ({@code lift} px over the plate), as a player's. */
+    private static boolean click(GameTestHelper helper, BlockPos pos, double x, double y, double lift) {
+        BlockPos abs = helper.absolutePos(pos);
+        BlockState state = helper.getLevel().getBlockState(abs);
+        CabinetKind kind = PanelBlock.cabinetOf(state);
+        Vec3 origin = Vec3.atLowerCornerOf(abs);
+        Vec3 target = origin.add(PanelFaceGeometry.of(state, kind.shape()).point(x, y, lift));
+        BlockHitResult hit = new BlockHitResult(target, Direction.UP, abs, false);
+        //? if >=1.21 {
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(target.x, target.y + 1.5 - player.getEyeHeight(), target.z);
+        return state.useWithoutItem(helper.getLevel(), player, hit).consumesAction();
+        //?} else {
+        /*var player = helper.makeMockPlayer();
+        player.setPos(target.x, target.y + 1.5 - player.getEyeHeight(), target.z);
+        return state.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND, hit).consumesAction();
+        *///?}
+    }
+
+    private static boolean open(GameTestHelper helper, BlockPos pos) {
+        return helper.getBlockState(pos).getValue(PanelBlock.OPEN);
+    }
+
+    private static double top(GameTestHelper helper, BlockPos pos) {
+        BlockPos abs = helper.absolutePos(pos);
+        return helper.getLevel().getBlockState(abs).getCollisionShape(helper.getLevel(), abs).max(Direction.Axis.Y);
+    }
+
+    @GameTest(template = EMPTY)
+    public void cabinetOpensShutsAndKeepsItsPartsBehindItsDoors(GameTestHelper helper) {
+        PanelBlockEntity cabinet = place(helper, POS, CabinetKind.SURFACE);
+        SwitchElement toggle = PanelElements.TOGGLE_SWITCH.create(); // 2x3 px
+        toggle.setPos(7, 6);
+        cabinet.getLayout().addElement(toggle);
+        cabinet.markLayoutChanged();
+        BlockPos abs = helper.absolutePos(POS);
+
+        // always flat, at the plate's height, whatever is asked of it
+        check(cabinet.shape().equals(CabinetKind.SURFACE.shape()), "Cabinet shape: " + cabinet.shape());
+        check(!cabinet.setShape(ConsoleShape.of(30, 2)), "A cabinet took a slope");
+
+        // shut: a box half a block deep, and nothing behind the doors can be reached
+        check(!open(helper, POS), "A cabinet was placed open");
+        check(Math.abs(top(helper, POS) - 0.5) < 1e-6, "Shut cabinet is not half a block: " + top(helper, POS));
+        Vec3 above = new Vec3(8 / 16.0, 2, 7.5 / 16.0);
+        check(ConsolePicker.pick(cabinet.getBlockState(), cabinet.shape(), cabinet.getLayout(), above, new Vec3(0, -1, 0))
+                .isEmpty(), "A part was aimed at through shut doors");
+        check(!cabinet.clickElement(toggle.id(), 1, 1, false) && !toggle.isOn(), "A part was clicked through shut doors");
+        CompoundTag delete = new CompoundTag();
+        delete.putString(PanelEditOps.KEY_OP, PanelEditOps.OP_DELETE);
+        delete.putUUID("Id", toggle.id());
+        check(!PanelEditOps.apply(cabinet, delete, helper.getLevel().registryAccess(), CostPayer.FREE),
+                "A shut cabinet was edited");
+
+        // a click on the doors opens it and switches nothing
+        check(click(helper, POS, 8, 7.5, CabinetKind.SURFACE.doorLift()), "Click on the doors was not consumed");
+        check(open(helper, POS), "The click did not open the cabinet");
+        check(!toggle.isOn(), "Opening the doors threw the switch under them");
+        check(top(helper, POS) > 0.49, "The open cabinet lost its rim");
+
+        // open: the switch is clicked as on any console
+        check(ConsolePicker.pick(cabinet.getBlockState(), cabinet.shape(), cabinet.getLayout(), above, new Vec3(0, -1, 0))
+                .isPresent(), "The switch can't be aimed at in the open cabinet");
+        check(click(helper, POS, 8, 7.5, toggle.height()), "Click on the switch was not consumed");
+        check(toggle.isOn(), "The switch did not switch");
+        check(open(helper, POS), "Working a part shut the doors");
+
+        // the bare plate does nothing; the rim shuts the doors
+        check(!click(helper, POS, 3, 12, 0), "A click on the bare plate did something");
+        check(open(helper, POS), "A click on the plate shut the doors");
+        check(click(helper, POS, 0.5, 8, CabinetKind.SURFACE.rimLift()), "Click on the rim was not consumed");
+        check(!open(helper, POS), "A click on the rim did not shut the cabinet");
+        check(toggle.isOn(), "Shutting the doors changed the switch");
+
+        // the doors: by the designer's op (only when open), saved with the cabinet and on its item
+        CompoundTag doors = new CompoundTag();
+        doors.putString(PanelEditOps.KEY_OP, PanelEditOps.OP_SET_DOORS);
+        doors.putString("Style", DoorStyle.SINGLE_RIGHT.id());
+        check(!PanelEditOps.apply(cabinet, doors, helper.getLevel().registryAccess(), CostPayer.FREE),
+                "The doors were changed while shut");
+        PanelBlock.setDoors(helper.getLevel(), abs, true);
+        check(PanelEditOps.apply(cabinet, doors, helper.getLevel().registryAccess(), CostPayer.FREE)
+                && cabinet.doorStyle() == DoorStyle.SINGLE_RIGHT, "The doors did not change: " + cabinet.doorStyle());
+        var stack = new net.minecraft.world.item.ItemStack(CCContent.SURFACE_CABINET.get());
+        cabinet.writeToItem(stack);
+        helper.setBlock(POS, Blocks.AIR.defaultBlockState());
+        PanelBlockEntity again = place(helper, POS, CabinetKind.SURFACE);
+        check(again.doorStyle() == DoorStyle.DOUBLE, "A new cabinet does not start with double doors");
+        net.minecraft.world.item.BlockItem.updateCustomBlockEntityTag(helper.getLevel(), null, abs, stack);
+        check(again.doorStyle() == DoorStyle.SINGLE_RIGHT && again.getLayout().elementCount() == 1,
+                "The cabinet's item lost its doors or its design");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void joinedCabinetsOpenTogetherAndTheEmbeddedOneIsAWholeBlock(GameTestHelper helper) {
+        PanelBlockEntity left = place(helper, POS, CabinetKind.EMBEDDED);
+        BlockPos beside = POS.east();
+        place(helper, beside, CabinetKind.EMBEDDED);
+        BlockPos apart = new BlockPos(1, 1, 3);
+        place(helper, apart, CabinetKind.EMBEDDED);
+        // a surface cabinet beside an embedded one is another block: they don't join
+        BlockPos other = POS.west();
+        place(helper, other, CabinetKind.SURFACE);
+
+        helper.runAfterDelay(2, () -> {
+            check(PanelBlock.joinedConsoles(helper.getLevel(), helper.absolutePos(POS), 16).size() == 2,
+                    "Two embedded cabinets side by side did not join");
+            check(Math.abs(top(helper, POS) - 1.0) < 1e-6, "Shut embedded cabinet is not a whole block");
+            check(left.shape().equals(CabinetKind.EMBEDDED.shape()), "Embedded cabinet shape: " + left.shape());
+
+            check(click(helper, POS, 8, 8, CabinetKind.EMBEDDED.doorLift()), "Click on the doors was not consumed");
+            check(open(helper, POS) && open(helper, beside), "Joined cabinets did not open together");
+            check(!open(helper, apart) && !open(helper, other), "A cabinet that isn't joined opened too");
+            // still joined once open, and shut together from the other one's rim
+            check(PanelBlock.joinedConsoles(helper.getLevel(), helper.absolutePos(POS), 16).size() == 2,
+                    "Opening the doors parted the cabinets");
+            check(click(helper, beside, 8, 0.5, CabinetKind.EMBEDDED.rimLift()), "Click on the rim was not consumed");
+            check(!open(helper, POS) && !open(helper, beside), "Joined cabinets did not shut together");
+            helper.succeed();
+        });
+    }
+}

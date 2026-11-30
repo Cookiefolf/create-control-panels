@@ -118,6 +118,9 @@ public class PanelBlueprintItem extends Item {
     public static void useOnPanel(ItemStack stack, Level level, BlockPos pos, @Nullable Player player) {
         if (level.isClientSide || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
             return;
+        // a cabinet's design is behind its doors: shut, there is nothing to copy from or draw on
+        if (panel.doorsClosed())
+            return;
         HolderLookup.Provider registries = level.registryAccess();
         PanelLayout design = design(stack, registries);
 

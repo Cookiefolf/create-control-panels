@@ -48,6 +48,9 @@ public final class PanelEditOps {
     /** A copycat console gives its copied block back and goes bare again. */
     public static final String OP_CLEAR_MATERIAL = "clear_material";
 
+    /** A cabinet's doors: two leaves, or one hinged on either side ({@code Style}, see {@link DoorStyle}). */
+    public static final String OP_SET_DOORS = "set_doors";
+
     private PanelEditOps() {
     }
 
@@ -58,6 +61,12 @@ public final class PanelEditOps {
     /** @param actor the player making the edit, if any: they aren't sent the sound of their own drag */
     public static boolean apply(PanelBlockEntity panel, CompoundTag op, HolderLookup.Provider registries, CostPayer payer,
                                 @org.jetbrains.annotations.Nullable net.minecraft.world.entity.player.Player actor) {
+        // behind a cabinet's shut doors nothing is edited, and no hand turns a knob
+        if (panel.doorsClosed())
+            return false;
+        // the doors are no part of the layout: they save and sync on their own
+        if (OP_SET_DOORS.equals(op.getString(KEY_OP)))
+            return panel.setDoorStyle(DoorStyle.byId(op.getString("Style")));
         // a knob turning is no layout change: it syncs like a click does
         if (OP_SET_VALUE.equals(op.getString(KEY_OP)))
             return op.hasUUID("Id") && panel.setAnalogValue(op.getUUID("Id"), op.getInt("Value"), actor);

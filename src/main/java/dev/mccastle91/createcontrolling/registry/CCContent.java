@@ -9,6 +9,7 @@ import com.tterrag.registrate.util.entry.BlockEntityEntry;
 import com.tterrag.registrate.util.entry.BlockEntry;
 import com.tterrag.registrate.util.entry.ItemEntry;
 import dev.mccastle91.createcontrolling.CreateControlling;
+import dev.mccastle91.createcontrolling.compat.create.CabinetBlock;
 import dev.mccastle91.createcontrolling.compat.create.ConsoleDisplayTarget;
 import dev.mccastle91.createcontrolling.compat.create.CopycatConsoleBlock;
 import dev.mccastle91.createcontrolling.compat.create.WrenchablePanelBlock;
@@ -19,6 +20,7 @@ import dev.mccastle91.createcontrolling.compat.drivebysable.DriveBySableCompat;
 //?}
 import dev.mccastle91.createcontrolling.item.PanelBlueprintItem;
 import dev.mccastle91.createcontrolling.panel.CCTypes;
+import dev.mccastle91.createcontrolling.panel.CabinetKind;
 import dev.mccastle91.createcontrolling.panel.CreatePanelBlockEntity;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -75,13 +77,33 @@ public final class CCContent {
             .simpleItem()
             .register();
 
+    /** A console in a recess behind doors, half a block deep (see {@link CabinetKind}). */
+    public static final BlockEntry<CabinetBlock> SURFACE_CABINET = REGISTRATE
+            .block("surface_cabinet", p -> new CabinetBlock(p, CabinetKind.SURFACE))
+            .properties(p -> p.mapColor(MapColor.STONE)
+                    .strength(1.5f)
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion())
+            .simpleItem()
+            .register();
+
+    /** The same, a whole block deep: it sits in a wall with its doors flush with it. */
+    public static final BlockEntry<CabinetBlock> EMBEDDED_CABINET = REGISTRATE
+            .block("embedded_cabinet", p -> new CabinetBlock(p, CabinetKind.EMBEDDED))
+            .properties(p -> p.mapColor(MapColor.STONE)
+                    .strength(1.5f)
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion())
+            .simpleItem()
+            .register();
+
     public static final ItemEntry<PanelBlueprintItem> PANEL_BLUEPRINT = REGISTRATE
             .item("panel_blueprint", PanelBlueprintItem::new)
             .register();
 
     public static final BlockEntityEntry<CreatePanelBlockEntity> CONTROL_PANEL_ENTITY = REGISTRATE
             .blockEntity("control_panel", CreatePanelBlockEntity::new)
-            .validBlocks(CONTROL_PANEL, COPYCAT_CONTROL_PANEL)
+            .validBlocks(CONTROL_PANEL, COPYCAT_CONTROL_PANEL, SURFACE_CABINET, EMBEDDED_CABINET)
             .register();
 
     public static final Supplier<ConsoleDisplayTarget> CONSOLE_DISPLAY_TARGET = REGISTRATE
@@ -98,6 +120,12 @@ public final class CCContent {
     private CCContent() {
     }
 
+    /** Every block that is a console, cabinets included. */
+    public static java.util.List<dev.mccastle91.createcontrolling.panel.PanelBlock> consoles() {
+        return java.util.List.of(CONTROL_PANEL.get(), COPYCAT_CONTROL_PANEL.get(), SURFACE_CABINET.get(),
+                EMBEDDED_CABINET.get());
+    }
+
     /** Trigger registration (class init) and hand common code its type holders. */
     public static void register() {
         CCTypes.PANEL_BLOCK_ENTITY = CONTROL_PANEL_ENTITY::get;
@@ -105,12 +133,12 @@ public final class CCContent {
 
     /** Once registries are frozen: makes consoles something a Display Link can target... */
     public static void commonSetup() {
-        DisplayTarget.BY_BLOCK.register(CONTROL_PANEL.get(), CONSOLE_DISPLAY_TARGET.get());
-        DisplayTarget.BY_BLOCK.register(COPYCAT_CONTROL_PANEL.get(), CONSOLE_DISPLAY_TARGET.get());
+        for (net.minecraft.world.level.block.Block console : consoles())
+            DisplayTarget.BY_BLOCK.register(console, CONSOLE_DISPLAY_TARGET.get());
         // ...and something that keeps working, and can be clicked, on a contraption
         ConsoleMovement movement = new ConsoleMovement();
         ConsoleMovingInteraction interaction = new ConsoleMovingInteraction();
-        for (net.minecraft.world.level.block.Block console : java.util.List.of(CONTROL_PANEL.get(), COPYCAT_CONTROL_PANEL.get())) {
+        for (net.minecraft.world.level.block.Block console : consoles()) {
             MovementBehaviour.REGISTRY.register(console, movement);
             MovingInteractionBehaviour.REGISTRY.register(console, interaction);
         }

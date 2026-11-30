@@ -4,6 +4,23 @@ Updated 2026-11-22, after 0.2.7; the 0.2.8 work is marked below. Sources: the ea
 
 Where a request is filed under "Planned" or "Add-on", that follows what the author already answered in public. Everything under "Requested, not decided" is waiting for a decision.
 
+## 0.3.0: cabinets, locks and keys (in progress, branch `cabinets`)
+
+The author moved security into the main mod (2026-11-29): "having a separate panel type made it fit". Decisions are the author's unless marked.
+
+| Stage | Contents | State |
+|---|---|---|
+| 1 | Console Cabinet (half block) and Embedded Console Cabinet (full block): flat console in a 7 px recess, doors that a click opens and a click on rim or leaf shuts, joined cabinets open together, door options in the designer (double, or single with the hinge on either side) | Built 2026-11-29; tests pass on both versions; **not seen in-game** |
+| 2 | Copycat version of each; windowed doors (frame and glass) put on by right-clicking with a glass pane rather than as separate blocks; cable endpoints for cabinets | To do |
+| 3 | Lock and key: a blank key is cut to a cabinet, copies by crafting, keyed-alike cabinets. Locked: breaks slowly like obsidian without the key, at normal speed with it | To do |
+| 4 | Key ring: holds many keys, sneak-use opens its inventory, **Curios slot** (the author: "absolutely should add that") | To do |
+| 5 | Key switch component (added to this update by the author; the only lockable thing on ordinary consoles), doors and locks on contraptions, computer functions, API hook, Ponder, docs | To do |
+
+- Joined cabinets keep a pair of leaves each for now; merging them into wide doors is "maybe later".
+- Rim walls stay 1 px; thinner walls only if that turns out to be a problem.
+- The author asked for a toggle in the blueprint designer to highlight the outer pixels a cabinet can't take. Not needed as asked: parts were already kept to 1..15 px on every console, which is exactly the cabinet's recess. To be confirmed with the author.
+- **Unlikely:** per-component locks (GH #3): the author doesn't like them.
+
 ## Built for 0.2.8, awaiting the in-game check
 
 Branch `blueprint-designer`. Unit tests and game tests pass on both versions; nothing has been seen in-game yet.
@@ -72,9 +89,7 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 
 | Add-on | Contents | Source |
 |---|---|---|
-| Security | Key and lock with unique copyable keys; per-component "locked" or "bypass"; select all / none; CC functions such as `isLocked()` and `getKeyId()`. A key model and texture were contributed on the issue. | GH #3 |
-| Security | Wall cabinet: a console set into the wall behind single or double doors. The author asked back whether mounted, embedded, or both; no answer yet. | GH #5 |
-| Security | Key switch component | Earlier list (deferred) |
+| Security (moved into the main mod for 0.3.0, see the top of this file) | Keys and locks (GH #3), wall cabinets (GH #5), key switch | GH #3, GH #5 |
 | Extended components | A wide variety of extra switches, levers and so on. The add-on API (`docs/api.md`) is what these would build on. | Author's reply on GH #3 ("a lot of requests") |
 | CC: Tweaked companion | Console parts specific to computers: monitors, keyboards and the like | Earlier decision (2026-11-18) |
 

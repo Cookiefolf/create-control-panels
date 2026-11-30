@@ -49,6 +49,7 @@ public class PanelBlockEntity extends BlockEntity {
     public static final String TAG_DISPLAY_LINE = "L";
     public static final String TAG_DISPLAY_TEXT = "T";
     public static final String TAG_NAME = "Name";
+    public static final String TAG_DOORS = "Doors";
     public static final int MAX_NAME_LENGTH = 32;
 
     private PanelLayout layout = new PanelLayout();
@@ -65,6 +66,9 @@ public class PanelBlockEntity extends BlockEntity {
     /** The item that block was applied with; it comes back when the block is swapped or removed. */
     private net.minecraft.world.item.ItemStack materialItem = net.minecraft.world.item.ItemStack.EMPTY;
 
+    /** How a cabinet is shut; an ordinary console has no doors and never saves this. */
+    private DoorStyle doorStyle = DoorStyle.DEFAULT;
+
     /** Live network connections, one per linkable element; server only. */
     private final Map<UUID, LinkPort> linkPorts = new HashMap<>();
 
@@ -77,7 +81,8 @@ public class PanelBlockEntity extends BlockEntity {
 
     public PanelBlockEntity(BlockEntityType<? extends PanelBlockEntity> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
-        shape = ConsoleShape.defaultFor(attachFace(state));
+        CabinetKind cabinet = PanelBlock.cabinetOf(state);
+        shape = cabinet != null ? cabinet.shape() : ConsoleShape.defaultFor(attachFace(state));
         ConsoleCasing fixed = fixedCasing();
         if (fixed != null)
             casing = fixed;
@@ -137,6 +142,8 @@ public class PanelBlockEntity extends BlockEntity {
      * {@link ConsoleShape#forFace}). Returns true if the shape changed (caller syncs).
      */
     public boolean setShape(ConsoleShape newShape) {
+        if (cabinet() != null)
+            return false; // a cabinet is always flat, at its own depth
         ConsoleShape target = newShape.forFace(attachFace(getBlockState()));
         if (target.equals(shape))
             return false;
@@ -148,6 +155,32 @@ public class PanelBlockEntity extends BlockEntity {
 
     public ConsoleCasing casing() {
         return casing;
+    }
+
+    /** The cabinet this console is, or null for an ordinary one. */
+    @org.jetbrains.annotations.Nullable
+    public CabinetKind cabinet() {
+        return PanelBlock.cabinetOf(getBlockState());
+    }
+
+    /** Whether this is a cabinet with its doors shut: its parts are out of reach. */
+    public boolean doorsClosed() {
+        return PanelBlock.doorsClosed(getBlockState());
+    }
+
+    public DoorStyle doorStyle() {
+        return doorStyle;
+    }
+
+    /** Changes how a cabinet is shut; true if that changed anything. */
+    public boolean setDoorStyle(DoorStyle style) {
+        if (cabinet() == null || style == doorStyle)
+            return false;
+        doorStyle = style;
+        invalidateShapes();
+        setChanged();
+        syncToClients();
+        return true;
     }
 
     public String name() {
@@ -321,7 +354,7 @@ public class PanelBlockEntity extends BlockEntity {
     public net.minecraft.world.phys.shapes.VoxelShape selectionShape() {
         var cached = selectionShape;
         if (cached == null)
-            selectionShape = cached = ConsoleShapes.selection(getBlockState(), shape, layout);
+            selectionShape = cached = ConsoleShapes.selection(getBlockState(), shape, layout, doorStyle);
         return cached;
     }
 
@@ -446,7 +479,7 @@ public class PanelBlockEntity extends BlockEntity {
     /** As above, on one of the element's click zones (see {@link PanelElement#pickBoxes}). */
     public boolean clickElement(UUID elementId, int zone, float localX, float localY, boolean sneaking) {
         PanelElement element = layout.elementById(elementId).orElse(null);
-        if (element == null || !element.takesClicks() || !element.click(zone, localX, localY, sneaking))
+        if (doorsClosed() || element == null || !element.takesClicks() || !element.click(zone, localX, localY, sneaking))
             return false;
         onElementStateChanged(element);
         return true;
@@ -458,6 +491,8 @@ public class PanelBlockEntity extends BlockEntity {
      * the control hears each step from their own client as it happens.
      */
     public boolean setAnalogValue(UUID elementId, int value, @org.jetbrains.annotations.Nullable Player actor) {
+        if (doorsClosed() && actor != null)
+            return false; // no hand reaches a knob behind shut doors
         if (!(layout.elementById(elementId).orElse(null) instanceof AnalogElement analog) || !analog.turnTo(value))
             return false;
         playSound(analog, actor);
@@ -759,6 +794,8 @@ public class PanelBlockEntity extends BlockEntity {
             tag.putString(TAG_PLATE, plateColor.getName());
         if (!name.isEmpty())
             tag.putString(TAG_NAME, name);
+        if (cabinet() != null)
+            tag.putString(TAG_DOORS, doorStyle.id());
         if (material != null) {
             tag.put(TAG_MATERIAL, net.minecraft.nbt.NbtUtils.writeBlockState(material));
             if (!materialItem.isEmpty())
@@ -784,12 +821,18 @@ public class PanelBlockEntity extends BlockEntity {
         ConsoleCasing previousCasing = casing;
         BlockState previousMaterial = material;
         net.minecraft.world.item.DyeColor previousPlate = plateColor;
+        // every full save and update tag of a cabinet carries its doors
+        DoorStyle previousDoors = doorStyle;
+        doorStyle = DoorStyle.byId(tag.getString(TAG_DOORS));
         // every full save and update tag carries the plate's dye when it has one
         plateColor = tag.contains(TAG_PLATE) ? net.minecraft.world.item.DyeColor.byName(tag.getString(TAG_PLATE), null) : null;
         if (plateColor == net.minecraft.world.item.DyeColor.GRAY)
             plateColor = null;
         if (tag.contains(TAG_SHAPE))
             shape = ConsoleShape.load(tag.getCompound(TAG_SHAPE)).forFace(attachFace(getBlockState()));
+        CabinetKind cabinet = cabinet();
+        if (cabinet != null)
+            shape = cabinet.shape();
         if (tag.contains(TAG_CASING))
             casing = ConsoleCasing.byId(tag.getString(TAG_CASING));
         // a block with a casing of its own keeps it, and no other block may wear that one
@@ -822,7 +865,7 @@ public class PanelBlockEntity extends BlockEntity {
             rebuildLinkPorts();
             refreshNeighbourConnections();
         } else if (level != null && (!shape.equals(previousShape) || casing != previousCasing
-                || material != previousMaterial || plateColor != previousPlate)) {
+                || material != previousMaterial || plateColor != previousPlate || doorStyle != previousDoors)) {
             // The body is generated from this data: refresh it and re-mesh
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 8);
