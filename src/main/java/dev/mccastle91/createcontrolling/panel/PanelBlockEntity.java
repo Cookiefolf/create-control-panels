@@ -46,6 +46,7 @@ public class PanelBlockEntity extends BlockEntity {
     public static final String TAG_RUNTIME_ID = "Id";
     public static final String TAG_RUNTIME_STRENGTH = "S";
     public static final String TAG_DISPLAY_LINES = "DisplayLines";
+    public static final String TAG_INTEGRATIONS = "Integrations";
     public static final String TAG_DISPLAY_LINE = "L";
     public static final String TAG_DISPLAY_TEXT = "T";
     public static final String TAG_NAME = "Name";
@@ -663,6 +664,24 @@ public class PanelBlockEntity extends BlockEntity {
         return kind.cast(integrationData.computeIfAbsent(kind, ignored -> factory.apply(this)));
     }
 
+    /**
+     * What optional integrations keep with a console across saves, one
+     * compound each (see compat/drivebywire); not carried onto its item.
+     * Whoever changes one calls {@link #setChanged()}.
+     */
+    private CompoundTag savedIntegrationData = new CompoundTag();
+
+    public CompoundTag savedIntegrationData(String key) {
+        if (!savedIntegrationData.contains(key, Tag.TAG_COMPOUND))
+            savedIntegrationData.put(key, new CompoundTag());
+        return savedIntegrationData.getCompound(key);
+    }
+
+    /** Whether an integration has anything saved here; asking does not make room for it. */
+    public boolean hasSavedIntegrationData(String key) {
+        return !savedIntegrationData.getCompound(key).isEmpty();
+    }
+
     /** Lets elements run timers (button pulses); registered by PanelBlock server-side only. */
     public void serverTick() {
         if (!portsInitialized)
@@ -777,9 +796,18 @@ public class PanelBlockEntity extends BlockEntity {
         });
         if (!lines.isEmpty())
             tag.put(TAG_DISPLAY_LINES, lines);
+        CompoundTag integrations = new CompoundTag();
+        for (String key : savedIntegrationData.getAllKeys())
+            if (!savedIntegrationData.getCompound(key).isEmpty())
+                integrations.put(key, savedIntegrationData.getCompound(key).copy());
+        if (!integrations.isEmpty())
+            tag.put(TAG_INTEGRATIONS, integrations);
     }
 
     private void readData(CompoundTag tag, HolderLookup.Provider registries) {
+        // a server never reads its own update tags, and a client has no use for these
+        if (level == null || !level.isClientSide)
+            savedIntegrationData = tag.getCompound(TAG_INTEGRATIONS).copy();
         ConsoleShape previousShape = shape;
         ConsoleCasing previousCasing = casing;
         BlockState previousMaterial = material;

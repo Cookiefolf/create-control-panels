@@ -126,6 +126,19 @@ public final class CCNetwork {
                         payload.handle(player);
                 })
                 .add();
+        CHANNEL.messageBuilder(WireSinkPayload.class, 5, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(WireSinkPayload::write)
+                .decoder(WireSinkPayload::read)
+                .consumerMainThread((payload, context) -> {
+                    ServerPlayer player = context.get().getSender();
+                    if (player != null)
+                        payload.handle(player);
+                })
+                .add();
+    }
+
+    public static void sendToServer(WireSinkPayload payload) {
+        CHANNEL.sendToServer(payload);
     }
 
     public static void sendEditToServer(BlockPos pos, CompoundTag op) {
