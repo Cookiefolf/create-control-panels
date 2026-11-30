@@ -33,12 +33,12 @@ public final class DriveBySableCompat {
     // Drive-By-Sable finds its endpoints by interfaces on the block, so with it
     // installed the consoles register as these subclasses; same ids, same block entity
 
-    public static WrenchablePanelBlock consoleBlock(BlockBehaviour.Properties properties) {
-        return new CableConsoleBlock(properties);
+    public static WrenchablePanelBlock consoleBlock(BlockBehaviour.Properties properties, dev.mccastle91.createcontrolling.panel.CabinetKind cabinet) {
+        return new CableConsoleBlock(properties, cabinet);
     }
 
-    public static CopycatConsoleBlock copycatConsoleBlock(BlockBehaviour.Properties properties) {
-        return new CableCopycatConsoleBlock(properties);
+    public static CopycatConsoleBlock copycatConsoleBlock(BlockBehaviour.Properties properties, dev.mccastle91.createcontrolling.panel.CabinetKind cabinet) {
+        return new CableCopycatConsoleBlock(properties, cabinet);
     }
 }
 //?}

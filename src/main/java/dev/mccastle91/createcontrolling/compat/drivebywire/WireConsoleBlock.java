@@ -9,8 +9,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /^* The console block registered when Drive-By-Wire is installed: the same console, with wire endpoints. ^/
 public class WireConsoleBlock extends WrenchablePanelBlock implements WireConsole {
 
-    public WireConsoleBlock(Properties properties) {
-        super(properties);
+    public WireConsoleBlock(Properties properties, dev.mccastle91.createcontrolling.panel.CabinetKind cabinet) {
+        super(properties, cabinet);
     }
 
     @Override

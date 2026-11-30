@@ -88,9 +88,12 @@ public final class ConsoleMesh {
     /**
      * What makes a console a cabinet.
      *
-     * @param trim the metal of the door handles: the casing's trim, as on the parts
+     * @param trim      the metal of the door handles: the casing's trim, as on the parts
+     * @param windowed  whether the doors are glazed: a frame around a pane of {@code glass}
+     * @param drawGlass whether this mesh is for a render layer the glass is drawn in
      */
-    public record Cabinet(CabinetKind kind, DoorStyle doors, boolean open, TextureAtlasSprite trim) {
+    public record Cabinet(CabinetKind kind, DoorStyle doors, boolean open, TextureAtlasSprite trim,
+                          boolean windowed, TextureAtlasSprite glass, boolean drawGlass) {
     }
 
     /** Lightmap value baked into a quad that glows whatever the light around it (magma, a lit lamp). */
@@ -490,6 +493,7 @@ public final class ConsoleMesh {
      * The door leaves, shut or open, each with its handle. A leaf wears the
      * casing as it lies across the opening when shut, and takes that texture
      * with it as it swings; its four thin sides wear the casing's frame band.
+     * A glazed leaf is a frame of the same around a pane of glass.
      */
     private void doors(Cabinet cabinet, Connections c, TextureAtlasSprite casing) {
         boolean open = cabinet.open();
@@ -507,8 +511,21 @@ public final class ConsoleMesh {
                 tx = new float[] { -1, 16 + FRAME_BAND_MIN };
                 tl = new float[] { -1, leaf.hinge() + leaf.standLift() };
             }
-            faceBox(casing, leaf.box(open), tx, ty, tl, true);
-            faceBox(cabinet.trim(), leaf.handleBox(open), tx, ty, tl, true);
+            if (!cabinet.windowed()) {
+                faceBox(casing, leaf.box(open), tx, ty, tl, true);
+                faceBox(cabinet.trim(), leaf.handleBox(open), tx, ty, tl, true);
+                continue;
+            }
+            // glazed: a frame of four bars around a thin pane set in the middle of the leaf's thickness
+            float f = CabinetGeometry.WINDOW_FRAME, w = leaf.width(), top = leaf.top(), bottom = leaf.bottom();
+            float thick = CabinetKind.DOOR_THICKNESS;
+            faceBox(casing, leaf.box(0, f, 0, thick, top, bottom, open), tx, ty, tl, true);
+            faceBox(casing, leaf.box(w - f, w, 0, thick, top, bottom, open), tx, ty, tl, true);
+            faceBox(casing, leaf.box(f, w - f, 0, thick, top, top + f, open), tx, ty, tl, true);
+            faceBox(casing, leaf.box(f, w - f, 0, thick, bottom - f, bottom, open), tx, ty, tl, true);
+            float pane = (thick - CabinetGeometry.GLASS_THICKNESS) / 2f;
+            faceBox(cabinet.glass(), leaf.box(f, w - f, pane, thick - pane, top + f, bottom - f, open), tx, ty, tl, true);
+            faceBox(cabinet.trim(), leaf.handleBox(open, 0), tx, ty, tl, true);
         }
     }
 
@@ -548,8 +565,12 @@ public final class ConsoleMesh {
     private void quad(TextureAtlasSprite sprite, Vec3 modelNormal,
                       Vec3 a, float ua, float va, Vec3 b, float ub, float vb,
                       Vec3 c, float uc, float vc, Vec3 d, float ud, float vd) {
-        boolean skinned = skin != null && sprite != plateSprite;
-        if (!skinned && !ownTextures)
+        // a cabinet's glass and its handles are its own whatever block it copies
+        boolean glass = cabinet != null && sprite == cabinet.glass();
+        if (glass && !cabinet.drawGlass())
+            return;
+        boolean skinned = !glass && skin != null && sprite != plateSprite && (cabinet == null || sprite != cabinet.trim());
+        if (!glass && !skinned && !ownTextures)
             return;
         Vec3[] pos = { orientation.apply(a), orientation.apply(b), orientation.apply(c), orientation.apply(d) };
         float[] u = { ua, ub, uc, ud };

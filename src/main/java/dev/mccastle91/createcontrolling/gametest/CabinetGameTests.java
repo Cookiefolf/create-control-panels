@@ -204,6 +204,59 @@ public class CabinetGameTests {
         });
     }
 
+    /** Glass on the doors, and the copycat cabinets: the same cabinet, dressed differently. */
+    @GameTest(template = EMPTY)
+    public void cabinetsTakeGlassAndComeAsCopycats(GameTestHelper helper) {
+        PanelBlockEntity cabinet = place(helper, POS, CabinetKind.SURFACE);
+        SwitchElement toggle = PanelElements.TOGGLE_SWITCH.create();
+        toggle.setPos(7, 6);
+        cabinet.getLayout().addElement(toggle);
+        cabinet.markLayoutChanged();
+        BlockPos abs = helper.absolutePos(POS);
+        PanelBlock block = (PanelBlock) cabinet.getBlockState().getBlock();
+
+        // a pane glazes the doors and is used up; another click takes the glass out and hands it back
+        //? if >=1.21 {
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        //?} else {
+        /*var player = helper.makeMockPlayer();
+        *///?}
+        var panes = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLASS_PANE, 3);
+        check(block.toggleWindow(helper.getLevel(), abs, player, panes) && cabinet.windowed() && panes.getCount() == 2,
+                "A glass pane did not glaze the doors");
+        // seen through the glass, still out of reach
+        check(!cabinet.clickElement(toggle.id(), 1, 1, false), "A part was clicked through glazed doors");
+        check(click(helper, POS, 8, 7.5, CabinetKind.SURFACE.doorLift()) && open(helper, POS) && !toggle.isOn(),
+                "Glazed doors did not open");
+        check(block.toggleWindow(helper.getLevel(), abs, player, panes) && !cabinet.windowed()
+                && player.getInventory().countItem(net.minecraft.world.item.Items.GLASS_PANE) == 1,
+                "The glass did not come back out");
+        // an ordinary console takes no glass
+        BlockPos consolePos = new BlockPos(3, 1, 1);
+        helper.setBlock(consolePos, CCContent.CONTROL_PANEL.getDefaultState()
+                .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR));
+        check(!CCContent.CONTROL_PANEL.get().toggleWindow(helper.getLevel(), helper.absolutePos(consolePos), player, panes),
+                "A console without doors was glazed");
+        check(!CCContent.CONTROL_PANEL.getDefaultState().hasProperty(PanelBlock.OPEN), "An ordinary console has doors");
+
+        // the copycat cabinets: cabinets (doors, fixed shape) with the copycat's casing
+        for (var entry : java.util.List.of(CCContent.COPYCAT_SURFACE_CABINET, CCContent.COPYCAT_EMBEDDED_CABINET)) {
+            BlockPos pos = new BlockPos(1, 1, 3);
+            helper.setBlock(pos, entry.getDefaultState()
+                    .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR));
+            CabinetKind kind = entry.get().cabinet();
+            check(kind != null && helper.getBlockEntity(pos) instanceof PanelBlockEntity, "Not a cabinet: " + entry.getId());
+            PanelBlockEntity copycat = (PanelBlockEntity) helper.getBlockEntity(pos);
+            check(copycat.casing() == dev.mccastle91.createcontrolling.panel.ConsoleCasing.COPYCAT
+                    && copycat.shape().equals(kind.shape()), "Copycat cabinet casing or shape: " + entry.getId());
+            copycat.setMaterial(Blocks.OAK_PLANKS.defaultBlockState(), new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS));
+            check(!open(helper, pos) && click(helper, pos, 8, 8, kind.doorLift()) && open(helper, pos),
+                    "Copycat cabinet did not open: " + entry.getId());
+            check(copycat.material() != null && copycat.material().is(Blocks.OAK_PLANKS), "Copycat cabinet lost its block");
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY)
     public void joinedCabinetsOpenTogetherAndTheEmbeddedOneIsAWholeBlock(GameTestHelper helper) {
         // two single doors hinged on their outer sides: one wide pair

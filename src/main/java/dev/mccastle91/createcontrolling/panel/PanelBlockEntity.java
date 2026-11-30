@@ -52,6 +52,7 @@ public class PanelBlockEntity extends BlockEntity {
     public static final String TAG_NAME = "Name";
     public static final String TAG_DOORS = "Doors";
     public static final String TAG_SEALED = "Sealed";
+    public static final String TAG_WINDOW = "Window";
     public static final int MAX_NAME_LENGTH = 32;
 
     private PanelLayout layout = new PanelLayout();
@@ -74,6 +75,9 @@ public class PanelBlockEntity extends BlockEntity {
      * edge is parted if either console says so. Not kept on the console's item.
      */
     private int sealedEdges;
+
+    /** Whether a cabinet's doors are glazed: a frame around glass, which shows what is inside while they are shut. */
+    private boolean windowed;
 
     /** How a cabinet is shut; an ordinary console has no doors and never saves this. */
     private DoorStyle doorStyle = DoorStyle.DEFAULT;
@@ -206,6 +210,20 @@ public class PanelBlockEntity extends BlockEntity {
         syncToClients();
         // which cabinets join depends on their doors
         refreshNeighbourConnections();
+        return true;
+    }
+
+    public boolean windowed() {
+        return windowed;
+    }
+
+    /** Glazes a cabinet's doors or takes the glass out; true if that changed anything. */
+    public boolean setWindowed(boolean windowed) {
+        if (cabinet() == null || windowed == this.windowed)
+            return false;
+        this.windowed = windowed;
+        setChanged();
+        syncToClients();
         return true;
     }
 
@@ -848,6 +866,8 @@ public class PanelBlockEntity extends BlockEntity {
             tag.putString(TAG_NAME, name);
         if (cabinet() != null)
             tag.putString(TAG_DOORS, doorStyle.id());
+        if (windowed)
+            tag.putBoolean(TAG_WINDOW, true);
         if (material != null) {
             tag.put(TAG_MATERIAL, net.minecraft.nbt.NbtUtils.writeBlockState(material));
             if (!materialItem.isEmpty())
@@ -887,6 +907,8 @@ public class PanelBlockEntity extends BlockEntity {
         // every full save and update tag of a cabinet carries its doors
         // every full save and update tag carries the parted edges when there are any
         sealedEdges = tag.getInt(TAG_SEALED);
+        boolean previousWindow = windowed;
+        windowed = tag.getBoolean(TAG_WINDOW) && cabinet() != null;
         DoorStyle previousDoors = doorStyle;
         doorStyle = DoorStyle.byId(tag.getString(TAG_DOORS));
         // every full save and update tag carries the plate's dye when it has one
@@ -930,7 +952,8 @@ public class PanelBlockEntity extends BlockEntity {
             rebuildLinkPorts();
             refreshNeighbourConnections();
         } else if (level != null && (!shape.equals(previousShape) || casing != previousCasing
-                || material != previousMaterial || plateColor != previousPlate || doorStyle != previousDoors)) {
+                || material != previousMaterial || plateColor != previousPlate || doorStyle != previousDoors
+                || windowed != previousWindow)) {
             // The body is generated from this data: refresh it and re-mesh
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 8);

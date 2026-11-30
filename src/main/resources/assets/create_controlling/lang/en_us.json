@@ -4,6 +4,8 @@
   "block.create_controlling.copycat_control_panel": "Copycat Control Console",
   "block.create_controlling.surface_cabinet": "Console Cabinet",
   "block.create_controlling.embedded_cabinet": "Embedded Console Cabinet",
+  "block.create_controlling.copycat_surface_cabinet": "Copycat Console Cabinet",
+  "block.create_controlling.copycat_embedded_cabinet": "Embedded Copycat Console Cabinet",
   "item.create_controlling.panel_blueprint": "Console Blueprint",
   "message.create_controlling.blueprint_copied": "Console design copied (%s components)",
   "message.create_controlling.blueprint_pasted": "Console design pasted (%s components)",

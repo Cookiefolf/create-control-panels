@@ -59,8 +59,36 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
 
     private static final VoxelShape FALLBACK_SHAPE = Block.box(0, 0, 0, 16, 2, 16);
 
+    /**
+     * The cabinet the block being constructed is to be. A block's state
+     * definition is built inside {@code Block}'s constructor, before any field
+     * of ours is set, and a cabinet's has one property more: so the kind
+     * waits here from {@link #forCabinet} until the constructor has read it.
+     */
+    private static final ThreadLocal<CabinetKind> BUILDING = new ThreadLocal<>();
+
+    /** The cabinet this block is, or null for an ordinary console. */
+    @org.jetbrains.annotations.Nullable
+    private final CabinetKind cabinetKind;
+
+    /** Notes the cabinet the block about to be constructed with these properties is; null for an ordinary console. */
+    protected static Properties forCabinet(Properties properties, @org.jetbrains.annotations.Nullable CabinetKind kind) {
+        if (kind == null)
+            BUILDING.remove();
+        else
+            BUILDING.set(kind);
+        return properties;
+    }
+
+    /** @param cabinet the cabinet this block is, or null for an ordinary console */
+    public PanelBlock(Properties properties, @org.jetbrains.annotations.Nullable CabinetKind cabinet) {
+        this(forCabinet(properties, cabinet));
+    }
+
     public PanelBlock(Properties properties) {
         super(properties);
+        cabinetKind = BUILDING.get();
+        BUILDING.remove();
         registerDefaultState(stateDefinition.any()
                 .setValue(FACE, AttachFace.FLOOR)
                 .setValue(FACING, Direction.NORTH)
@@ -68,6 +96,8 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
                 .setValue(CONNECT_W, false).setValue(CONNECT_E, false)
                 .setValue(DIAG_NE, false).setValue(DIAG_NW, false)
                 .setValue(DIAG_SE, false).setValue(DIAG_SW, false));
+        if (cabinetKind != null)
+            registerDefaultState(defaultBlockState().setValue(OPEN, false));
     }
 
     /**
@@ -85,7 +115,7 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
      */
     @org.jetbrains.annotations.Nullable
     public CabinetKind cabinet() {
-        return null;
+        return cabinetKind;
     }
 
     /** The cabinet a block state is of, or null if it is an ordinary console or no console at all. */
@@ -110,13 +140,15 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     //? if >=1.21 {
     @Override
     protected MapCodec<? extends PanelBlock> codec() {
-        return simpleCodec(PanelBlock::new);
+        return simpleCodec(properties -> new PanelBlock(properties, cabinet()));
     }
     //?}
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACE, FACING, CONNECT_N, CONNECT_S, CONNECT_W, CONNECT_E, DIAG_NE, DIAG_NW, DIAG_SE, DIAG_SW);
+        if (BUILDING.get() != null)
+            builder.add(OPEN);
     }
 
     // --- Shapes -------------------------------------------------------------
@@ -470,6 +502,11 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
 
     /** Items that act on the console itself rather than on a component. */
     private boolean useSpecialItem(ItemStack stack, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (stack.is(net.minecraft.world.item.Items.GLASS_PANE) && cabinet() != null) {
+            if (!level.isClientSide)
+                toggleWindow(level, pos, player, stack);
+            return true;
+        }
         // behind shut doors only the outside can be worked on: any other click opens them
         if (doorsClosed(level.getBlockState(pos)))
             return applyCasing(stack, level, pos, player, hit);
@@ -522,6 +559,28 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
             level.playSound(null, pos, open ? net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN
                     : net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE,
                     net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1.15f);
+    }
+
+    /**
+     * A glass pane on a cabinet glazes its doors, so what is inside shows
+     * while they are shut; on glazed doors it takes the glass out again and
+     * hands the pane back. Server side. Returns false on anything but a cabinet.
+     */
+    public boolean toggleWindow(Level level, BlockPos pos, @org.jetbrains.annotations.Nullable Player player, ItemStack pane) {
+        if (level.isClientSide || cabinet() == null || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+            return false;
+        boolean glazed = !panel.windowed();
+        panel.setWindowed(glazed);
+        level.playSound(null, pos, glazed ? net.minecraft.sounds.SoundEvents.GLASS_PLACE
+                : net.minecraft.sounds.SoundEvents.ITEM_FRAME_REMOVE_ITEM,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1f);
+        if (player != null && !player.getAbilities().instabuild) {
+            if (glazed)
+                pane.shrink(1);
+            else
+                player.getInventory().placeItemBackInInventory(new ItemStack(net.minecraft.world.item.Items.GLASS_PANE));
+        }
+        return true;
     }
 
     /** Whether a click on an open cabinet landed on its rim or on a door leaf: that shuts it. */

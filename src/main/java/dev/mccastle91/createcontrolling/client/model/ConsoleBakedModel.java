@@ -57,6 +57,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ConsoleBakedModel extends BakedModelWrapper<BakedModel> {
 
+    private static final ResourceLocation GLASS = McCompat.id("minecraft", "block/glass");
     private static final ResourceLocation PLATE = McCompat.id("create_controlling", "block/console_plate");
 
     /** The layer a bare copycat console's frame draws in, as Create's copycats do. */
@@ -71,7 +72,7 @@ public class ConsoleBakedModel extends BakedModelWrapper<BakedModel> {
     private record Key(ConsoleOrientation orientation, ConsoleShape shape, ConsoleCasing casing,
                        ConsoleMesh.Connections connections, @Nullable BlockState material,
                        @Nullable DyeColor plate, @Nullable RenderType layer, @Nullable ModelData context,
-                       @Nullable CabinetKind cabinet, DoorStyle doors, boolean open) {
+                       @Nullable CabinetKind cabinet, DoorStyle doors, boolean open, boolean windowed) {
     }
 
     /**
@@ -162,6 +163,9 @@ public class ConsoleBakedModel extends BakedModelWrapper<BakedModel> {
     @Override
     public ChunkRenderTypeSet getRenderTypes(BlockState state, RandomSource rand, ModelData data) {
         ChunkRenderTypeSet own = super.getRenderTypes(state, rand, data);
+        // glazed doors draw their glass in the cut-out layer
+        if (cabinet != null && Boolean.TRUE.equals(data.get(CreatePanelBlockEntity.WINDOW_PROPERTY)))
+            own = ChunkRenderTypeSet.union(own, BARE_COPYCAT);
         BlockState material = data.get(CreatePanelBlockEntity.MATERIAL_PROPERTY);
         if (material != null)
             return ChunkRenderTypeSet.union(own, modelOf(material).getRenderTypes(material, rand, wrappedData(data)));
@@ -197,7 +201,7 @@ public class ConsoleBakedModel extends BakedModelWrapper<BakedModel> {
         if (state == null) // item: a cabinet is shown shut
             return new Key(ConsoleOrientation.of(AttachFace.FLOOR, Direction.NORTH),
                     cabinet != null ? cabinet.shape() : ConsoleShape.DEFAULT,
-                    defaultCasing, ConsoleMesh.Connections.NONE, null, null, null, null, cabinet, DoorStyle.DEFAULT, false);
+                    defaultCasing, ConsoleMesh.Connections.NONE, null, null, null, null, cabinet, DoorStyle.DEFAULT, false, false);
         ConsoleShape shape = cabinet != null ? cabinet.shape() : data.get(CreatePanelBlockEntity.SHAPE_PROPERTY);
         DoorStyle doors = data.get(CreatePanelBlockEntity.DOORS_PROPERTY);
         ConsoleCasing casing = data.get(CreatePanelBlockEntity.CASING_PROPERTY);
@@ -208,7 +212,8 @@ public class ConsoleBakedModel extends BakedModelWrapper<BakedModel> {
                 ConsoleMesh.Connections.of(state), data.get(CreatePanelBlockEntity.MATERIAL_PROPERTY),
                 data.get(CreatePanelBlockEntity.PLATE_PROPERTY), layer, data.get(WRAPPED_DATA),
                 cabinet, doors == null ? DoorStyle.DEFAULT : doors,
-                state.hasProperty(PanelBlock.OPEN) && state.getValue(PanelBlock.OPEN));
+                state.hasProperty(PanelBlock.OPEN) && state.getValue(PanelBlock.OPEN),
+                cabinet != null && Boolean.TRUE.equals(data.get(CreatePanelBlockEntity.WINDOW_PROPERTY)));
     }
 
     private ConsoleMesh.Mesh build(Key key) {
@@ -229,8 +234,10 @@ public class ConsoleBakedModel extends BakedModelWrapper<BakedModel> {
                     ? List.of(new ConsoleMesh.Layer(casingSprite(key.casing()), -1)) : List.of();
             skin = side -> frame;
         }
+        // glass is cut out, like the glass block's own
         ConsoleMesh.Cabinet doors = key.cabinet() == null ? null : new ConsoleMesh.Cabinet(key.cabinet(),
-                key.doors(), key.open(), sprite(textureId(key.casing().trimTexture())));
+                key.doors(), key.open(), sprite(textureId(key.casing().trimTexture())), key.windowed(), sprite(GLASS),
+                key.layer() == null || key.layer() == RenderType.cutoutMipped());
         return ConsoleMesh.build(key.orientation(), key.shape(), key.connections(),
                 casingSprite(key.casing()), connectedTexture(key.casing()), plateSprite(key.plate()), skin, own,
                 glowing, doors);

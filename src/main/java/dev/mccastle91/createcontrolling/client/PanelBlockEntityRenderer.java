@@ -74,8 +74,8 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
         BlockState state = panel.getBlockState();
         if (!(state.getBlock() instanceof PanelBlock) || panel.getLayout().isEmpty())
             return;
-        // behind a cabinet's shut doors there is nothing to see
-        if (PanelBlock.doorsClosed(state))
+        // behind a cabinet's shut doors there is nothing to see, unless they are glazed
+        if (PanelBlock.doorsClosed(state) && !panel.windowed())
             return;
 
         component = ComponentPainter.sprite(ComponentPainter.COMPONENT);

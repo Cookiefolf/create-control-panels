@@ -22,6 +22,9 @@ public final class CabinetGeometry {
     public static final float HANDLE_WIDTH = 1f;
     public static final float HANDLE_LENGTH = 3f;
     public static final float HANDLE_MARGIN = 1.5f;
+    /** A glazed door: the width of the frame around its glass, and how thick the glass is, px. */
+    public static final float WINDOW_FRAME = 1f;
+    public static final float GLASS_THICKNESS = 0.25f;
 
     private CabinetGeometry() {
     }
@@ -119,7 +122,12 @@ public final class CabinetGeometry {
 
         /** Its handle: a short bar by the free edge, half way along. */
         public float[] handleBox(boolean open) {
-            float a1 = width - HANDLE_MARGIN, mid = (top + bottom) / 2f;
+            return handleBox(open, HANDLE_MARGIN);
+        }
+
+        /** The handle {@code margin} px in from the free edge: on a glazed leaf it sits on the frame, at the edge itself. */
+        public float[] handleBox(boolean open, float margin) {
+            float a1 = width - margin, mid = (top + bottom) / 2f;
             return box(a1 - HANDLE_WIDTH, a1, -HANDLE_HEIGHT, 0, mid - HANDLE_LENGTH / 2f, mid + HANDLE_LENGTH / 2f, open);
         }
     }

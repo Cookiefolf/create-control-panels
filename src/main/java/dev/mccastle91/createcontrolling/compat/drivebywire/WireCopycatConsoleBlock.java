@@ -9,8 +9,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /^* The copycat console block registered when Drive-By-Wire is installed (see {@link WireConsoleBlock}). ^/
 public class WireCopycatConsoleBlock extends CopycatConsoleBlock implements WireConsole {
 
-    public WireCopycatConsoleBlock(Properties properties) {
-        super(properties);
+    public WireCopycatConsoleBlock(Properties properties, dev.mccastle91.createcontrolling.panel.CabinetKind cabinet) {
+        super(properties, cabinet);
     }
 
     @Override

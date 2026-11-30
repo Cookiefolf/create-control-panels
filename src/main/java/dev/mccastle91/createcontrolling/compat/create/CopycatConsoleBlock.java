@@ -33,10 +33,16 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
         super(properties);
     }
 
+    /** @param cabinet the cabinet this block is, or null for a console */
+    public CopycatConsoleBlock(Properties properties,
+                               @Nullable dev.mccastle91.createcontrolling.panel.CabinetKind cabinet) {
+        super(properties, cabinet);
+    }
+
     //? if >=1.21 {
     @Override
     protected com.mojang.serialization.MapCodec<? extends PanelBlock> codec() {
-        return simpleCodec(CopycatConsoleBlock::new);
+        return simpleCodec(properties -> new CopycatConsoleBlock(properties, cabinet()));
     }
     //?}
 

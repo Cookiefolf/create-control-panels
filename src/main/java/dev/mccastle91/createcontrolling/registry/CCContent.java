@@ -9,7 +9,6 @@ import com.tterrag.registrate.util.entry.BlockEntityEntry;
 import com.tterrag.registrate.util.entry.BlockEntry;
 import com.tterrag.registrate.util.entry.ItemEntry;
 import dev.mccastle91.createcontrolling.CreateControlling;
-import dev.mccastle91.createcontrolling.compat.create.CabinetBlock;
 import dev.mccastle91.createcontrolling.compat.create.ConsoleDisplayTarget;
 import dev.mccastle91.createcontrolling.compat.create.CopycatConsoleBlock;
 import dev.mccastle91.createcontrolling.compat.create.WrenchablePanelBlock;
@@ -44,25 +43,34 @@ public final class CCContent {
     // sources (see compat/drivebywire); their classes load in no other case
 
     private static WrenchablePanelBlock consoleBlock(BlockBehaviour.Properties properties) {
-        //? if neoforge {
-        if (net.neoforged.fml.ModList.get().isLoaded(DriveBySableCompat.MOD_ID))
-            return DriveBySableCompat.consoleBlock(properties);
-        //?} else {
-        /*if (net.minecraftforge.fml.ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.MOD_ID))
-            return dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.consoleBlock(properties);
-        *///?}
-        return new WrenchablePanelBlock(properties);
+        return consoleBlock(properties, null);
     }
 
     private static CopycatConsoleBlock copycatConsoleBlock(BlockBehaviour.Properties properties) {
+        return copycatConsoleBlock(properties, null);
+    }
+
+    /** @param cabinet the cabinet to build (cabinets are endpoints like any console), or null for a console */
+    private static WrenchablePanelBlock consoleBlock(BlockBehaviour.Properties properties, CabinetKind cabinet) {
         //? if neoforge {
         if (net.neoforged.fml.ModList.get().isLoaded(DriveBySableCompat.MOD_ID))
-            return DriveBySableCompat.copycatConsoleBlock(properties);
+            return DriveBySableCompat.consoleBlock(properties, cabinet);
         //?} else {
         /*if (net.minecraftforge.fml.ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.MOD_ID))
-            return dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.copycatConsoleBlock(properties);
+            return dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.consoleBlock(properties, cabinet);
         *///?}
-        return new CopycatConsoleBlock(properties);
+        return new WrenchablePanelBlock(properties, cabinet);
+    }
+
+    private static CopycatConsoleBlock copycatConsoleBlock(BlockBehaviour.Properties properties, CabinetKind cabinet) {
+        //? if neoforge {
+        if (net.neoforged.fml.ModList.get().isLoaded(DriveBySableCompat.MOD_ID))
+            return DriveBySableCompat.copycatConsoleBlock(properties, cabinet);
+        //?} else {
+        /*if (net.minecraftforge.fml.ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.MOD_ID))
+            return dev.mccastle91.createcontrolling.compat.drivebywire.DriveByWireCompat.copycatConsoleBlock(properties, cabinet);
+        *///?}
+        return new CopycatConsoleBlock(properties, cabinet);
     }
 
     public static final BlockEntry<WrenchablePanelBlock> CONTROL_PANEL = REGISTRATE
@@ -85,8 +93,8 @@ public final class CCContent {
             .register();
 
     /** A console in a recess behind doors, half a block deep (see {@link CabinetKind}). */
-    public static final BlockEntry<CabinetBlock> SURFACE_CABINET = REGISTRATE
-            .block("surface_cabinet", p -> new CabinetBlock(p, CabinetKind.SURFACE))
+    public static final BlockEntry<WrenchablePanelBlock> SURFACE_CABINET = REGISTRATE
+            .block("surface_cabinet", p -> consoleBlock(p, CabinetKind.SURFACE))
             .properties(p -> p.mapColor(MapColor.STONE)
                     .strength(1.5f)
                     .sound(SoundType.NETHERITE_BLOCK)
@@ -95,9 +103,28 @@ public final class CCContent {
             .register();
 
     /** The same, a whole block deep: it sits in a wall with its doors flush with it. */
-    public static final BlockEntry<CabinetBlock> EMBEDDED_CABINET = REGISTRATE
-            .block("embedded_cabinet", p -> new CabinetBlock(p, CabinetKind.EMBEDDED))
+    public static final BlockEntry<WrenchablePanelBlock> EMBEDDED_CABINET = REGISTRATE
+            .block("embedded_cabinet", p -> consoleBlock(p, CabinetKind.EMBEDDED))
             .properties(p -> p.mapColor(MapColor.STONE)
+                    .strength(1.5f)
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion())
+            .simpleItem()
+            .register();
+
+    /** The cabinets as copycats: they take the look of a block applied to them, doors and all. */
+    public static final BlockEntry<CopycatConsoleBlock> COPYCAT_SURFACE_CABINET = REGISTRATE
+            .block("copycat_surface_cabinet", p -> copycatConsoleBlock(p, CabinetKind.SURFACE))
+            .properties(p -> p.mapColor(MapColor.GLOW_LICHEN)
+                    .strength(1.5f)
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion())
+            .simpleItem()
+            .register();
+
+    public static final BlockEntry<CopycatConsoleBlock> COPYCAT_EMBEDDED_CABINET = REGISTRATE
+            .block("copycat_embedded_cabinet", p -> copycatConsoleBlock(p, CabinetKind.EMBEDDED))
+            .properties(p -> p.mapColor(MapColor.GLOW_LICHEN)
                     .strength(1.5f)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .noOcclusion())
@@ -110,7 +137,8 @@ public final class CCContent {
 
     public static final BlockEntityEntry<CreatePanelBlockEntity> CONTROL_PANEL_ENTITY = REGISTRATE
             .blockEntity("control_panel", CreatePanelBlockEntity::new)
-            .validBlocks(CONTROL_PANEL, COPYCAT_CONTROL_PANEL, SURFACE_CABINET, EMBEDDED_CABINET)
+            .validBlocks(CONTROL_PANEL, COPYCAT_CONTROL_PANEL, SURFACE_CABINET, EMBEDDED_CABINET,
+                    COPYCAT_SURFACE_CABINET, COPYCAT_EMBEDDED_CABINET)
             .register();
 
     public static final Supplier<ConsoleDisplayTarget> CONSOLE_DISPLAY_TARGET = REGISTRATE
@@ -130,7 +158,7 @@ public final class CCContent {
     /** Every block that is a console, cabinets included. */
     public static java.util.List<dev.mccastle91.createcontrolling.panel.PanelBlock> consoles() {
         return java.util.List.of(CONTROL_PANEL.get(), COPYCAT_CONTROL_PANEL.get(), SURFACE_CABINET.get(),
-                EMBEDDED_CABINET.get());
+                EMBEDDED_CABINET.get(), COPYCAT_SURFACE_CABINET.get(), COPYCAT_EMBEDDED_CABINET.get());
     }
 
     /** Trigger registration (class init) and hand common code its type holders. */

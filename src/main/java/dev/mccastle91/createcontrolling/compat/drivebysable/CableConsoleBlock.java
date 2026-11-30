@@ -9,8 +9,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /** The console block registered when Drive-By-Sable is installed: the same console, with cable endpoints. */
 public class CableConsoleBlock extends WrenchablePanelBlock implements CableConsole {
 
-    public CableConsoleBlock(Properties properties) {
-        super(properties);
+    public CableConsoleBlock(Properties properties, dev.mccastle91.createcontrolling.panel.CabinetKind cabinet) {
+        super(properties, cabinet);
     }
 
     @Override
