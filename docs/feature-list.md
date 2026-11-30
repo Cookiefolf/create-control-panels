@@ -113,7 +113,7 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 - Joined consoles as one CC peripheral (CF, Bobster71): 0.2.6
 - Camouflage (CF, verdis): Copycat Console, 0.2.7. The face plate part of that request is under "Planned".
 - Drive-By-Sable cables (CF, scaleshapes): 0.2.7
-- Original Drive-By-Wire wires on Valkyrien Skies ships, 1.20.1 (CF, scaleshapes; the author asked for it on 2026-11-29): built on branch `drive-by-wire`, not merged. Six wired lamps or meters per console.
+- Original Drive-By-Wire wires on Valkyrien Skies ships, 1.20.1 (CF, scaleshapes; the author asked for it on 2026-11-29): 0.2.10 (the author tested it in the dev client on 2026-11-29). Six wired lamps or meters per console.
 - Button and part sounds (CF): 0.2.6
 - Hold-and-drag for knobs and sliders, optional dial window (CF, three users): 0.2.5
 - Vertical bar meter, guarded switch z-fighting (CF, glitchtechscience): 0.2.5 / 0.2.6
