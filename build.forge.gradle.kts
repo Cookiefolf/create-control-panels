@@ -83,15 +83,10 @@ dependencies {
     if (providers.gradleProperty("ships").isPresent) {
         modRuntimeOnly("org.valkyrienskies:valkyrienskies-120-forge:${property("deps.valkyrienskies")}") { isTransitive = false }
         runtimeOnly("thedarkcolour:kotlinforforge:${property("deps.kotlinforforge")}")
-        // Valkyrien Skies alone has no way to make a ship: these two add them. Eureka's ship
-        // helm, and Clockwork's physics parts for Create, which needs Kelvin
+        // Valkyrien Skies alone has no way to make a ship: Eureka's ship helm adds one. Clockwork
+        // is left out: it brings game tests of its own that Forge registers in any dev runtime,
+        // client included, and they fail there and stop the game from starting
         modRuntimeOnly("maven.modrinth:eureka:${property("deps.eureka")}") { isTransitive = false }
-        // Clockwork brings game tests of its own that stop the game test server from starting
-        // here, so it stays out of runGametest: our ship test needs only Valkyrien Skies
-        if (gradle.startParameter.taskNames.none { it.endsWith("runGametest") }) {
-            modRuntimeOnly("maven.modrinth:create-clockwork:${property("deps.clockwork")}") { isTransitive = false }
-            modRuntimeOnly("maven.modrinth:kelvin-vs:${property("deps.kelvin")}") { isTransitive = false }
-        }
     }
     // Create's mixins need MixinExtras at runtime; its release jar bundles it
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${property("deps.mixinextras")}")!!)
