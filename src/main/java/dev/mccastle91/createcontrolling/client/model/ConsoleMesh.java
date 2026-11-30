@@ -162,8 +162,10 @@ public final class ConsoleMesh {
         mesh.skin = skin;
         mesh.ownTextures = ownTextures;
         mesh.plateSprite = plate;
-        // a cabinet's walls stand as high as its front, not its plate
-        mesh.body(cabinet != null ? cabinet.kind().bodyShape() : shape, c, casing);
+        if (cabinet != null)
+            mesh.cabinetBody(cabinet.kind(), c, casing);
+        else
+            mesh.body(shape, c, casing);
         // the sloped face is the block's top, however steep
         mesh.skinSide = orientation.rotate(Direction.UP);
         mesh.face(shape, c, casing, plate);
@@ -206,6 +208,58 @@ public final class ConsoleMesh {
             quad(casing, new Vec3(1, 0, 0),
                     p(1, 0, 1), 0, 16, p(1, 0, 0), 16, 16, p(1, b, 0), 16, side(b), p(1, f, 1), 0, side(f));
         ctIndex = -1;
+    }
+
+    /**
+     * A cabinet's body: walls as high as its front, not its plate. A wall
+     * lower than the block (the surface cabinet's) takes the casing's top half
+     * rows for its upper half and the bottom rows for its lower half, so the
+     * casing's border runs all the way round it.
+     */
+    private void cabinetBody(CabinetKind kind, Connections c, TextureAtlasSprite casing) {
+        float front = kind.frontHeight();
+        target = bottom;
+        quad(casing, new Vec3(0, -1, 0),
+                p(0, 0, 0), 0, 0, p(1, 0, 0), 16, 0, p(1, 0, 1), 16, 16, p(0, 0, 1), 0, 16);
+        target = quads;
+        connect(c.e(), c.w());
+        if (!c.n())
+            cabinetWall(casing, new Vec3(0, 0, -1), 1, 0, 0, 0, front);
+        connect(c.w(), c.e());
+        if (!c.s())
+            cabinetWall(casing, new Vec3(0, 0, 1), 0, 1, 1, 1, front);
+        connect(c.n(), c.s());
+        if (!c.w())
+            cabinetWall(casing, new Vec3(-1, 0, 0), 0, 0, 0, 1, front);
+        connect(c.s(), c.n());
+        if (!c.e())
+            cabinetWall(casing, new Vec3(1, 0, 0), 1, 1, 1, 0, front);
+        ctIndex = -1;
+    }
+
+    /** One outer wall from (xa, za), the texture's left, to (xb, zb), in two bands (see {@link #cabinetBody}). */
+    private void cabinetWall(TextureAtlasSprite casing, Vec3 normal, double xa, double za, double xb, double zb, float front) {
+        float half = front / 2f;
+        wallBand(casing, normal, xa, za, xb, zb, 0, half, 16, 16 - half);
+        wallBand(casing, normal, xa, za, xb, zb, half, front, half, 0);
+    }
+
+    private void wallBand(TextureAtlasSprite casing, Vec3 normal, double xa, double za, double xb, double zb,
+                          float h0, float h1, float v0, float v1) {
+        quad(casing, normal, p(xa, h0 / 16, za), 0, v0, p(xb, h0 / 16, zb), 16, v0,
+                p(xb, h1 / 16, zb), 16, v1, p(xa, h1 / 16, za), 0, v1);
+    }
+
+    /** As {@link #connect}, for a strip that runs down its texture: joined above and below. */
+    private void connectVertical(boolean up, boolean down) {
+        if (ct == null) {
+            ctIndex = -1;
+            return;
+        }
+        ConnectedTextureBehaviour.CTContext context = new ConnectedTextureBehaviour.CTContext();
+        context.up = up;
+        context.down = down;
+        ctIndex = ct.getType().getTextureIndex(context);
     }
 
     /** Picks the connected-texture tile for the next wall: joined left/right, never up/down (one block tall). */
@@ -383,15 +437,18 @@ public final class ConsoleMesh {
      * The rim: on every edge that meets no other cabinet, a 1 px wall from the
      * plate up to the cabinet's front. Its outer side is the body's own wall;
      * here are its top, which wears the casing's own border, and its inner
-     * side, which wears the rows of the casing the outer wall has at that height.
+     * side, which wears the casing from its top row down. Both use the
+     * casing's connected textures, so a row of cabinets is one recess inside
+     * as it is one casing outside.
      */
     private void rim(CabinetKind kind, Connections c, TextureAtlasSprite casing) {
         float lift = kind.rimLift();
         // texture row of the casing at the cabinet's front, and at the plate
-        float vFront = 16 - kind.frontHeight(), vPlate = 16 - kind.plateHeight();
+        float vFront = 0, vPlate = lift;
         Vec3 up = face.normal(), right = face.u(), down = face.v();
         float left = c.w() ? 0 : 1, rightEnd = c.e() ? 16 : 15, top = c.n() ? 0 : 1, bottom = c.s() ? 16 : 15;
         // the top and bottom strips own the corners, as the frame's do
+        connect(c.w(), c.e());
         if (!c.n()) {
             faceQuad(casing, up, at(0, 0, lift, 0, 0), at(0, 1, lift, 0, 1), at(16, 1, lift, 16, 1), at(16, 0, lift, 16, 0));
             faceQuad(casing, down, at(left, 1, lift, left, vFront), at(left, 1, 0, left, vPlate),
@@ -403,20 +460,25 @@ public final class ConsoleMesh {
                     at(rightEnd, 15, 0, rightEnd, vPlate), at(rightEnd, 15, lift, rightEnd, vFront));
         }
         if (!c.w()) {
+            connectVertical(c.n(), c.s());
             faceQuad(casing, up, at(0, top, lift, 0, top), at(0, bottom, lift, 0, bottom), at(1, bottom, lift, 1, bottom), at(1, top, lift, 1, top));
+            connect(c.n(), c.s());
             faceQuad(casing, right, at(1, top, lift, top, vFront), at(1, top, 0, top, vPlate),
                     at(1, bottom, 0, bottom, vPlate), at(1, bottom, lift, bottom, vFront));
         }
         if (!c.e()) {
+            connectVertical(c.n(), c.s());
             faceQuad(casing, up, at(15, top, lift, 15, top), at(15, bottom, lift, 15, bottom), at(16, bottom, lift, 16, bottom), at(16, top, lift, 16, top));
+            connect(c.n(), c.s());
             faceQuad(casing, right.scale(-1), at(15, top, lift, top, vFront), at(15, top, 0, top, vPlate),
                     at(15, bottom, 0, bottom, vPlate), at(15, bottom, lift, bottom, vFront));
         }
+        ctIndex = -1;
         // the inner corner of an L keeps a post of rim, as an ordinary console keeps a frame pixel there
         for (float[] post : joins(c).posts()) {
             float x = post[0], y = post[1];
             faceBox(casing, new float[] { x, y, 0, x + 1, y + 1, lift },
-                    new float[] { 1, 0 }, new float[] { 1, 0 }, new float[] { -1, vPlate }, false);
+                    new float[] { 1, 0 }, new float[] { 1, 0 }, new float[] { -1, lift }, false);
         }
     }
 

@@ -81,9 +81,9 @@ public final class CabinetGeometry {
      * outer face (0 to the thickness; a handle stands at negative depth).
      *
      * Shut, the leaf lies across the opening. Open, it has swung out a
-     * quarter turn and stands along its own side of the cabinet, outer face
-     * outwards, in the block's outermost px: on top of the rim, or, where that
-     * side is joined and has none, from the level of the shut doors up.
+     * quarter turn and stands on the rim of its own side of the cabinet,
+     * outer face outwards. (A door's own side always has a rim: see
+     * {@link DoorStyle#joins}.)
      *
      * @param hingeLeft whether the hinge is on the face's left (design x low)
      * @param hinge     design x of the opening's side the leaf hangs on
@@ -127,9 +127,7 @@ public final class CabinetGeometry {
     public static List<Leaf> leaves(CabinetKind kind, DoorStyle style, Joins joins) {
         float left = joins.left(), right = joins.right(), top = joins.top(), bottom = joins.bottom();
         float door = kind.doorLift();
-        // on a rim the open leaf stands on top of it; without one it starts where the shut doors' underside is
-        float standLeft = joins.w() ? door - CabinetKind.DOOR_THICKNESS : kind.rimLift();
-        float standRight = joins.e() ? door - CabinetKind.DOOR_THICKNESS : kind.rimLift();
+        float standLeft = kind.rimLift(), standRight = kind.rimLift();
         float width = right - left;
         List<Leaf> leaves = new ArrayList<>(2);
         if (style == DoorStyle.DOUBLE) {
@@ -147,13 +145,16 @@ public final class CabinetGeometry {
      * Whether a point of an open cabinet (face px) is on its rim or on a door
      * leaf rather than in the recess: what a click has to hit to shut the doors.
      */
-    public static boolean onFrame(CabinetKind kind, Joins joins, double x, double y, double lift) {
+    public static boolean onFrame(CabinetKind kind, DoorStyle style, Joins joins, double x, double y, double lift) {
         double eps = 0.02;
-        // nothing in the recess reaches the underside of the shut doors: from there up is rim top or leaf
-        if (lift >= kind.doorLift() - CabinetKind.DOOR_THICKNESS - eps)
-            return true;
         if (lift <= eps)
             return false;
+        for (Leaf leaf : leaves(kind, style, joins)) {
+            float[] box = leaf.box(true);
+            if (x >= box[0] - eps && x <= box[3] + eps && y >= box[1] - eps && y <= box[4] + eps
+                    && lift >= box[2] - eps && lift <= box[5] + eps)
+                return true;
+        }
         if (!joins.w() && x <= CabinetKind.RIM + eps || !joins.e() && x >= FACE - CabinetKind.RIM - eps
                 || !joins.n() && y <= CabinetKind.RIM + eps || !joins.s() && y >= FACE - CabinetKind.RIM - eps)
             return true;

@@ -14,37 +14,48 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Where a cabinet's doors are, shut and open, and what counts as its frame to a click. */
 class CabinetGeometryTest {
 
+    @org.junit.jupiter.api.BeforeAll
+    static void bootstrap() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+        dev.mccastle91.createcontrolling.panel.element.PanelElements.init();
+    }
+
     private static final float EPS = 1e-5f;
     private static final Joins WEST_JOINED = new Joins(false, false, true, false, false, false, false, false);
 
     @Test
-    void bothCabinetsHaveTheSameRecessAndRoomForEveryPart() {
+    void bothCabinetsHaveTheSameRecessJustDeepEnoughForTheTallestPart() {
+        float tallest = 0;
+        for (var type : dev.mccastle91.createcontrolling.panel.element.PanelElementType.all())
+            tallest = Math.max(tallest, type.height());
         for (CabinetKind kind : CabinetKind.values()) {
-            assertEquals(7f, kind.rimLift(), EPS);
-            // under the shut doors: more than a guarded switch's open lid, the tallest thing a part does
-            float clearance = kind.doorLift() - CabinetKind.DOOR_THICKNESS;
-            assertEquals(5.5f, clearance, EPS);
+            assertEquals(5f, kind.rimLift(), EPS);
+            // under the shut doors: the tallest part and nothing more
+            assertEquals(tallest, kind.doorLift() - CabinetKind.DOOR_THICKNESS, EPS);
             assertTrue(kind.shape().isFlat());
             assertEquals(kind.plateHeight(), kind.shape().frontHeight(), EPS);
         }
         assertEquals(8f, CabinetKind.SURFACE.frontHeight(), EPS);
+        assertEquals(3f, CabinetKind.SURFACE.plateHeight(), EPS);
         assertEquals(16f, CabinetKind.EMBEDDED.frontHeight(), EPS);
+        assertEquals(11f, CabinetKind.EMBEDDED.plateHeight(), EPS);
     }
 
     @Test
     void shutDoubleDoorsFillTheOpeningAndMeetInTheMiddle() {
         List<Leaf> leaves = CabinetGeometry.leaves(CabinetKind.SURFACE, DoorStyle.DOUBLE, Joins.NONE);
         assertEquals(2, leaves.size());
-        assertArrayEquals(new float[] { 1, 1, 5.5f, 8, 15, 6.5f }, leaves.get(0).box(false), EPS);
-        assertArrayEquals(new float[] { 8, 1, 5.5f, 15, 15, 6.5f }, leaves.get(1).box(false), EPS);
+        assertArrayEquals(new float[] { 1, 1, 3.5f, 8, 15, 4.5f }, leaves.get(0).box(false), EPS);
+        assertArrayEquals(new float[] { 8, 1, 3.5f, 15, 15, 4.5f }, leaves.get(1).box(false), EPS);
     }
 
     @Test
     void openLeavesStandOnTheRimAtTheirOwnSides() {
         List<Leaf> leaves = CabinetGeometry.leaves(CabinetKind.SURFACE, DoorStyle.DOUBLE, Joins.NONE);
-        // each 7 px leaf stands on the 7 px rim, in the block's outermost px
-        assertArrayEquals(new float[] { 0, 1, 7, 1, 15, 14 }, leaves.get(0).box(true), EPS);
-        assertArrayEquals(new float[] { 15, 1, 7, 16, 15, 14 }, leaves.get(1).box(true), EPS);
+        // each 7 px leaf stands on the 5 px rim, in the block's outermost px
+        assertArrayEquals(new float[] { 0, 1, 5, 1, 15, 12 }, leaves.get(0).box(true), EPS);
+        assertArrayEquals(new float[] { 15, 1, 5, 16, 15, 12 }, leaves.get(1).box(true), EPS);
     }
 
     @Test
@@ -52,8 +63,8 @@ class CabinetGeometryTest {
         Leaf left = CabinetGeometry.leaves(CabinetKind.EMBEDDED, DoorStyle.SINGLE_LEFT, Joins.NONE).get(0);
         Leaf right = CabinetGeometry.leaves(CabinetKind.EMBEDDED, DoorStyle.SINGLE_RIGHT, Joins.NONE).get(0);
         assertArrayEquals(left.box(false), right.box(false), EPS);
-        assertArrayEquals(new float[] { 0, 1, 7, 1, 15, 21 }, left.box(true), EPS);
-        assertArrayEquals(new float[] { 15, 1, 7, 16, 15, 21 }, right.box(true), EPS);
+        assertArrayEquals(new float[] { 0, 1, 5, 1, 15, 19 }, left.box(true), EPS);
+        assertArrayEquals(new float[] { 15, 1, 5, 16, 15, 19 }, right.box(true), EPS);
         // the handle is by the free edge: far from the hinge when shut, at the top of the open leaf
         assertTrue(left.handleBox(false)[0] > 8);
         assertTrue(right.handleBox(false)[3] < 8);
@@ -64,35 +75,50 @@ class CabinetGeometryTest {
     }
 
     @Test
-    void aJoinedEdgeHasNoRimSoTheDoorsRunToIt() {
-        List<Leaf> leaves = CabinetGeometry.leaves(CabinetKind.SURFACE, DoorStyle.DOUBLE, WEST_JOINED);
-        assertArrayEquals(new float[] { 0, 1, 5.5f, 7.5f, 15, 6.5f }, leaves.get(0).box(false), EPS);
-        // no rim to stand on: the open leaf starts where the shut doors' underside is
-        assertEquals(5.5f, leaves.get(0).box(true)[2], EPS);
-        assertEquals(7f, leaves.get(1).box(true)[2], EPS);
+    void cabinetsJoinOnlyWhereTheirDoorsMakeSenseTogether() {
+        // above and below: like with like
+        for (DoorStyle a : DoorStyle.values())
+            for (DoorStyle b : DoorStyle.values())
+                assertEquals(a == b, a.joins(b, 0), a + " over " + b);
+        // side by side: only two single doors hinged on their outer sides, one wide pair
+        for (DoorStyle a : DoorStyle.values())
+            for (DoorStyle b : DoorStyle.values()) {
+                assertEquals(a == DoorStyle.SINGLE_LEFT && b == DoorStyle.SINGLE_RIGHT, a.joins(b, 1), a + " left of " + b);
+                // and both of a pair agree
+                assertEquals(a.joins(b, 1), b.joins(a, -1));
+            }
+    }
+
+    @Test
+    void aJoinedPairIsOneWideDoubleDoor() {
+        // the right half of a pair: no rim on its left, where its leaf meets the other's
+        Leaf leaf = CabinetGeometry.leaves(CabinetKind.SURFACE, DoorStyle.SINGLE_RIGHT, WEST_JOINED).get(0);
+        assertArrayEquals(new float[] { 0, 1, 3.5f, 15, 15, 4.5f }, leaf.box(false), EPS);
+        // and it swings out on its own rim, at the pair's outer side
+        assertArrayEquals(new float[] { 15, 1, 5, 16, 15, 20 }, leaf.box(true), EPS);
     }
 
     @Test
     void onlyRimAndLeavesCountAsTheFrame() {
         CabinetKind kind = CabinetKind.SURFACE;
-        // the plate, and a part standing on it
-        assertFalse(CabinetGeometry.onFrame(kind, Joins.NONE, 8, 8, 0));
-        assertFalse(CabinetGeometry.onFrame(kind, Joins.NONE, 8, 8, 3.5));
-        assertFalse(CabinetGeometry.onFrame(kind, Joins.NONE, 8, 8, 5.4));
+        DoorStyle doors = DoorStyle.DOUBLE;
+        // the plate, and a part standing on it right up to the doors
+        assertFalse(CabinetGeometry.onFrame(kind, doors, Joins.NONE, 8, 8, 0));
+        assertFalse(CabinetGeometry.onFrame(kind, doors, Joins.NONE, 8, 8, 3.5));
         // the rim's inner wall and its top
-        assertTrue(CabinetGeometry.onFrame(kind, Joins.NONE, 1, 8, 3));
-        assertTrue(CabinetGeometry.onFrame(kind, Joins.NONE, 8, 15, 3));
-        assertTrue(CabinetGeometry.onFrame(kind, Joins.NONE, 0.5, 8, 7));
+        assertTrue(CabinetGeometry.onFrame(kind, doors, Joins.NONE, 1, 8, 3));
+        assertTrue(CabinetGeometry.onFrame(kind, doors, Joins.NONE, 8, 15, 3));
+        assertTrue(CabinetGeometry.onFrame(kind, doors, Joins.NONE, 0.5, 8, 5));
         // an open leaf
-        assertTrue(CabinetGeometry.onFrame(kind, Joins.NONE, 0.5, 8, 12));
+        assertTrue(CabinetGeometry.onFrame(kind, doors, Joins.NONE, 0.5, 8, 10));
         // a joined edge is plate, not rim
-        assertFalse(CabinetGeometry.onFrame(kind, WEST_JOINED, 0.5, 8, 0));
-        assertFalse(CabinetGeometry.onFrame(kind, WEST_JOINED, 0.5, 8, 2));
+        assertFalse(CabinetGeometry.onFrame(kind, DoorStyle.SINGLE_RIGHT, WEST_JOINED, 0.5, 8, 0));
+        assertFalse(CabinetGeometry.onFrame(kind, DoorStyle.SINGLE_RIGHT, WEST_JOINED, 0.5, 8, 2));
         // the inner corner of an L keeps a post
         Joins corner = new Joins(true, false, true, false, false, false, false, false);
         assertEquals(1, corner.posts().size());
-        assertTrue(CabinetGeometry.onFrame(kind, corner, 0.5, 0.5, 3));
-        assertFalse(CabinetGeometry.onFrame(kind, corner, 3, 0.5, 3));
+        assertTrue(CabinetGeometry.onFrame(kind, DoorStyle.SINGLE_RIGHT, corner, 0.5, 0.5, 3));
+        assertFalse(CabinetGeometry.onFrame(kind, DoorStyle.SINGLE_RIGHT, corner, 3, 0.5, 3));
     }
 
     @Test

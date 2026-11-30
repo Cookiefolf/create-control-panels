@@ -10,6 +10,7 @@ import dev.mccastle91.createcontrolling.panel.PanelBlock;
 import dev.mccastle91.createcontrolling.panel.PanelBlockEntity;
 import dev.mccastle91.createcontrolling.panel.PanelEditOps;
 import dev.mccastle91.createcontrolling.panel.PanelFaceGeometry;
+import dev.mccastle91.createcontrolling.panel.element.CoveredSwitchElement;
 import dev.mccastle91.createcontrolling.panel.element.PanelElements;
 import dev.mccastle91.createcontrolling.panel.element.SwitchElement;
 import dev.mccastle91.createcontrolling.registry.CCContent;
@@ -94,6 +95,9 @@ public class CabinetGameTests {
         SwitchElement toggle = PanelElements.TOGGLE_SWITCH.create(); // 2x3 px
         toggle.setPos(7, 6);
         cabinet.getLayout().addElement(toggle);
+        CoveredSwitchElement guarded = PanelElements.COVERED_SWITCH.create(); // 2x3 px
+        guarded.setPos(11, 6);
+        cabinet.getLayout().addElement(guarded);
         cabinet.markLayoutChanged();
         BlockPos abs = helper.absolutePos(POS);
 
@@ -127,12 +131,18 @@ public class CabinetGameTests {
         check(toggle.isOn(), "The switch did not switch");
         check(open(helper, POS), "Working a part shut the doors");
 
+        // a guarded switch's lid is lifted and its lever thrown...
+        check(click(helper, POS, 12, 7.5, guarded.lidTop()) && guarded.isGuardOpen(), "The guard did not lift");
+        check(click(helper, POS, 12, 7.5, 1) && guarded.isOn(), "The guarded switch did not switch");
+
         // the bare plate does nothing; the rim shuts the doors
         check(!click(helper, POS, 3, 12, 0), "A click on the bare plate did something");
         check(open(helper, POS), "A click on the plate shut the doors");
         check(click(helper, POS, 0.5, 8, CabinetKind.SURFACE.rimLift()), "Click on the rim was not consumed");
         check(!open(helper, POS), "A click on the rim did not shut the cabinet");
         check(toggle.isOn(), "Shutting the doors changed the switch");
+        // ...and the doors, with no room for an open lid, shut it as a hand would: this guard switches off
+        check(!guarded.isGuardOpen() && !guarded.isOn(), "The doors shut on an open guard");
 
         // the doors: by the designer's op (only when open), saved with the cabinet and on its item
         CompoundTag doors = new CompoundTag();
@@ -149,18 +159,29 @@ public class CabinetGameTests {
         PanelBlockEntity again = place(helper, POS, CabinetKind.SURFACE);
         check(again.doorStyle() == DoorStyle.DOUBLE, "A new cabinet does not start with double doors");
         net.minecraft.world.item.BlockItem.updateCustomBlockEntityTag(helper.getLevel(), null, abs, stack);
-        check(again.doorStyle() == DoorStyle.SINGLE_RIGHT && again.getLayout().elementCount() == 1,
+        check(again.doorStyle() == DoorStyle.SINGLE_RIGHT && again.getLayout().elementCount() == 2,
                 "The cabinet's item lost its doors or its design");
         helper.succeed();
     }
 
     @GameTest(template = EMPTY)
     public void joinedCabinetsOpenTogetherAndTheEmbeddedOneIsAWholeBlock(GameTestHelper helper) {
+        // two single doors hinged on their outer sides: one wide pair
         PanelBlockEntity left = place(helper, POS, CabinetKind.EMBEDDED);
         BlockPos beside = POS.east();
-        place(helper, beside, CabinetKind.EMBEDDED);
+        PanelBlockEntity right = place(helper, beside, CabinetKind.EMBEDDED);
+        PanelBlock.setDoors(helper.getLevel(), helper.absolutePos(POS), true);
+        PanelBlock.setDoors(helper.getLevel(), helper.absolutePos(beside), true);
+        left.setDoorStyle(DoorStyle.SINGLE_LEFT);
+        right.setDoorStyle(DoorStyle.SINGLE_RIGHT);
+        PanelBlock.setDoors(helper.getLevel(), helper.absolutePos(POS), false);
+        // double doors side by side stay apart, and join only the same doors below them
         BlockPos apart = new BlockPos(1, 1, 3);
         place(helper, apart, CabinetKind.EMBEDDED);
+        BlockPos apartBeside = apart.east();
+        place(helper, apartBeside, CabinetKind.EMBEDDED);
+        BlockPos apartBelow = apart.south();
+        place(helper, apartBelow, CabinetKind.EMBEDDED);
         // a surface cabinet beside an embedded one is another block: they don't join
         BlockPos other = POS.west();
         place(helper, other, CabinetKind.SURFACE);
@@ -168,6 +189,10 @@ public class CabinetGameTests {
         helper.runAfterDelay(2, () -> {
             check(PanelBlock.joinedConsoles(helper.getLevel(), helper.absolutePos(POS), 16).size() == 2,
                     "Two embedded cabinets side by side did not join");
+            check(PanelBlock.joinedConsoles(helper.getLevel(), helper.absolutePos(apartBeside), 16).size() == 1,
+                    "Double doors joined side by side");
+            check(PanelBlock.joinedConsoles(helper.getLevel(), helper.absolutePos(apart), 16).size() == 2,
+                    "Like doors did not join one above the other");
             check(Math.abs(top(helper, POS) - 1.0) < 1e-6, "Shut embedded cabinet is not a whole block");
             check(left.shape().equals(CabinetKind.EMBEDDED.shape()), "Embedded cabinet shape: " + left.shape());
 

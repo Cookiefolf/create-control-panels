@@ -209,6 +209,9 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         if (!neighbor.is(this) || neighbor.getValue(FACE) != state.getValue(FACE)
                 || neighbor.getValue(FACING) != state.getValue(FACING))
             return false;
+        // cabinets join only where their doors make sense together
+        if (cabinet() != null && !doorsAt(level, pos).joins(doorsAt(level, other), mx))
+            return false;
         ConsoleShape shape = shapeAt(level, pos, state);
         if (mz != 0 && !shape.isFlat())
             return false;
@@ -278,6 +281,10 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel)
             return panel.shape();
         return ConsoleShape.defaultFor(state.getValue(FACE));
+    }
+
+    private static DoorStyle doorsAt(BlockGetter level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.doorStyle() : DoorStyle.DEFAULT;
     }
 
     private static ConsoleCasing casingAt(BlockGetter level, BlockPos pos) {
@@ -434,6 +441,9 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
             BlockState state = cabinet.getBlockState();
             if (!state.hasProperty(OPEN) || state.getValue(OPEN) == open)
                 continue;
+            // the recess is too shallow for a guarded switch's lid standing open: the doors push it shut
+            if (!open)
+                cabinet.closeGuards();
             level.setBlock(cabinet.getBlockPos(), state.setValue(OPEN, open), Block.UPDATE_ALL);
             any = true;
         }
@@ -444,10 +454,10 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     }
 
     /** Whether a click on an open cabinet landed on its rim or on a door leaf: that shuts it. */
-    private static boolean hitsFrame(BlockState state, CabinetKind cabinet, BlockPos pos, BlockHitResult hit) {
+    private static boolean hitsFrame(BlockState state, CabinetKind cabinet, DoorStyle doors, BlockPos pos, BlockHitResult hit) {
         Vec3 local = hit.getLocation().subtract(Vec3.atLowerCornerOf(pos));
         Vec3 onFace = PanelFaceGeometry.of(state, cabinet.shape()).toFace(local);
-        return CabinetGeometry.onFrame(cabinet, CabinetGeometry.Joins.of(state), onFace.x, onFace.y, onFace.z);
+        return CabinetGeometry.onFrame(cabinet, doors, CabinetGeometry.Joins.of(state), onFace.x, onFace.y, onFace.z);
     }
 
     private InteractionResult interact(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
@@ -474,7 +484,7 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
             return InteractionResult.SUCCESS;
         }
         CabinetKind cabinet = cabinet();
-        if (pick.isEmpty() && cabinet != null && hitsFrame(state, cabinet, pos, hitResult)) {
+        if (pick.isEmpty() && cabinet != null && hitsFrame(state, cabinet, doorsAt(level, pos), pos, hitResult)) {
             setDoors(level, pos, false);
             return InteractionResult.sidedSuccess(level.isClientSide);
         }

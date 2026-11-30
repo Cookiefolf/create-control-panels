@@ -112,7 +112,7 @@ public final class ConsoleShapes {
     }
 
     /** A box in a cabinet's face px ({x0, y0, lift0, x1, y1, lift1}) as a model-space box. */
-    private static AABB faceBox(CabinetKind cabinet, float[] box) {
+    public static AABB faceBox(CabinetKind cabinet, float[] box) {
         double plate = cabinet.plateHeight();
         return new AABB(box[0] * PX, (plate + box[2]) * PX, box[1] * PX, box[3] * PX, (plate + box[5]) * PX, box[4] * PX);
     }

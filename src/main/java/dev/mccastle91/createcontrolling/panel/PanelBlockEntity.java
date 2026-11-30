@@ -180,7 +180,17 @@ public class PanelBlockEntity extends BlockEntity {
         invalidateShapes();
         setChanged();
         syncToClients();
+        // which cabinets join depends on their doors
+        refreshNeighbourConnections();
         return true;
+    }
+
+    /** Shuts the lid of every guarded switch, as a hand would: a cabinet's doors do it as they shut. */
+    public void closeGuards() {
+        for (PanelElement element : layout.elements())
+            if (element instanceof dev.mccastle91.createcontrolling.panel.element.CoveredSwitchElement guarded
+                    && guarded.setGuardOpen(false))
+                onElementStateChanged(element);
     }
 
     public String name() {
