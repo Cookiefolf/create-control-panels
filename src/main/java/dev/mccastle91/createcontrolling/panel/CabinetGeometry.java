@@ -108,6 +108,16 @@ public final class CabinetGeometry {
             return open ? standLift + a : doorLift - t;
         }
 
+        /**
+         * Where a point of the open leaf (design x, px above the plate) is
+         * when the leaf is shut: {x, lift}. A copied block's texture is laid
+         * by position, and a door keeps the texture it has when shut.
+         */
+        public float[] shut(float x, float lift) {
+            float t = hingeLeft ? x : FACE - x, a = lift - standLift;
+            return new float[] { hingeLeft ? hinge + a : hinge - a, doorLift - t };
+        }
+
         /** The part of the leaf between two distances and two depths, as a box in face px: {x0, y0, lift0, x1, y1, lift1}. */
         public float[] box(float a0, float a1, float t0, float t1, float y0, float y1, boolean open) {
             float xa = x(a0, t0, open), xb = x(a1, t1, open);

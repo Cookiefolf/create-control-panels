@@ -128,7 +128,7 @@
   "create_controlling.ponder.control_panel.text_4": "Les boutons, interrupteurs, boutons rotatifs et curseurs envoient des signaux de redstone",
   "create_controlling.ponder.control_panel.text_5": "Les voyants, jauges et tubes Nixie affichent les signaux qu'ils reçoivent",
   "create_controlling.ponder.control_panel.text_6": "Utilisez une clé à molette pour modifier l'inclinaison",
-  "create_controlling.ponder.control_panel.text_7": "Faites un clic droit avec un habillage de Create pour changer l'apparence de la console",
+  "create_controlling.ponder.control_panel.text_7": "Accroupissez-vous et faites un clic droit avec un habillage de Create pour changer l'apparence de la console",
   "create_controlling.ponder.control_panel_linking.header": "Lier les consoles à la redstone",
   "create_controlling.ponder.control_panel_linking.text_1": "Chaque composant d'une console possède sa propre fréquence de liaison redstone",
   "create_controlling.ponder.control_panel_linking.text_2": "Attribuez à un interrupteur la même fréquence qu'une liaison redstone...",

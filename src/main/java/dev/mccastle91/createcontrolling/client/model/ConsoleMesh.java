@@ -126,6 +126,12 @@ public final class ConsoleMesh {
     /** The world side whose skin the quads being emitted take, or null for the one each faces. */
     @Nullable
     private Direction skinSide;
+    /** The open door leaf being emitted, or null: its skin is laid where the leaf is when shut. */
+    @Nullable
+    private CabinetGeometry.Leaf openLeaf;
+    /** Where the next quad's corners take a copied block's texture from (model space), or null for where they are. */
+    @Nullable
+    private Vec3[] skinAt;
     /** The recess and doors to build around the face, or null for an ordinary console. */
     @Nullable
     private Cabinet cabinet;
@@ -431,9 +437,19 @@ public final class ConsoleMesh {
     }
 
     private void faceQuad(TextureAtlasSprite sprite, Vec3 normal, Corner a, Corner b, Corner c, Corner d) {
+        // an open leaf's skin is laid as on the shut leaf (see quad)
+        if (openLeaf != null && skin != null) {
+            Corner[] corners = { a, b, c, d };
+            skinAt = new Vec3[4];
+            for (int i = 0; i < 4; i++) {
+                float[] shut = openLeaf.shut(corners[i].x, corners[i].lift);
+                skinAt[i] = face.point(shut[0], corners[i].y, shut[1]);
+            }
+        }
         quad(sprite, normal,
                 face.point(a.x, a.y, a.lift), a.u, a.v, face.point(b.x, b.y, b.lift), b.u, b.v,
                 face.point(c.x, c.y, c.lift), c.u, c.v, face.point(d.x, d.y, d.lift), d.u, d.v);
+        skinAt = null;
     }
 
     /**
@@ -497,7 +513,10 @@ public final class ConsoleMesh {
      */
     private void doors(Cabinet cabinet, Connections c, TextureAtlasSprite casing) {
         boolean open = cabinet.open();
+        // a copied block shows on a door what it shows on the cabinet's front, whichever way the door stands
+        skinSide = orientation.rotate(Direction.UP);
         for (CabinetGeometry.Leaf leaf : CabinetGeometry.leaves(cabinet.kind(), cabinet.doors(), joins(c))) {
+            openLeaf = open ? leaf : null;
             // texture px from face coordinates, per axis {sign, offset}: across the leaf it is the
             // design x the leaf has when shut, through the leaf it is the frame band
             float[] tx, tl, ty = { 1, 0 };
@@ -527,6 +546,8 @@ public final class ConsoleMesh {
             faceBox(cabinet.glass(), leaf.box(f, w - f, pane, thick - pane, top + f, bottom - f, open), tx, ty, tl, true);
             faceBox(cabinet.trim(), leaf.handleBox(open, 0), tx, ty, tl, true);
         }
+        openLeaf = null;
+        skinSide = null;
     }
 
     /**
@@ -573,6 +594,11 @@ public final class ConsoleMesh {
         if (!glass && !skinned && !ownTextures)
             return;
         Vec3[] pos = { orientation.apply(a), orientation.apply(b), orientation.apply(c), orientation.apply(d) };
+        // where each corner takes a skin's texture from: its own place, unless told otherwise
+        Vec3[] tex = pos.clone();
+        if (skinAt != null)
+            for (int i = 0; i < 4; i++)
+                tex[i] = orientation.apply(skinAt[i]);
         float[] u = { ua, ub, uc, ud };
         float[] v = { va, vb, vc, vd };
         Vec3 normal = orientation.rotate(modelNormal).normalize();
@@ -582,13 +608,17 @@ public final class ConsoleMesh {
         Vec3 winding = pos[2].subtract(pos[0]).cross(pos[3].subtract(pos[1]));
         if (winding.dot(normal) < 0) {
             swap(pos, u, v, 1, 3);
+            Vec3 swapped = tex[1];
+            tex[1] = tex[3];
+            tex[3] = swapped;
         }
         // start at the corner vanilla starts that face at (see vanillaStart)
         int start = vanillaStart(pos, Direction.getNearest(normal.x, normal.y, normal.z));
         if (start != 0) {
-            Vec3[] p0 = pos.clone();
+            Vec3[] p0 = pos.clone(), t0 = tex.clone();
             float[] u0 = u.clone(), v0 = v.clone();
             for (int i = 0; i < 4; i++) {
+                tex[i] = t0[(i + start) % 4];
                 pos[i] = p0[(i + start) % 4];
                 u[i] = u0[(i + start) % 4];
                 v[i] = v0[(i + start) % 4];
@@ -601,7 +631,7 @@ public final class ConsoleMesh {
             // so the skin lines up with real blocks and across joined consoles
             float[] du = new float[4], dv = new float[4], px = new float[2];
             for (int i = 0; i < 4; i++) {
-                SkinMapping.defaultUv(side, pos[i].x, pos[i].y, pos[i].z, px);
+                SkinMapping.defaultUv(side, tex[i].x, tex[i].y, tex[i].z, px);
                 du[i] = px[0];
                 dv[i] = px[1];
             }

@@ -374,7 +374,7 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         return true;
     }
 
-    private static void tell(@org.jetbrains.annotations.Nullable Player player, String key) {
+    protected static void tell(@org.jetbrains.annotations.Nullable Player player, String key) {
         if (player != null)
             player.displayClientMessage(net.minecraft.network.chat.Component.translatable("gui.create_controlling." + key), true);
     }
@@ -408,7 +408,7 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     }
 
     /**
-     * Right-click with a Create casing re-dresses the console; the old casing
+     * Sneak-click with a Create casing re-dresses the console; the old casing
      * comes back. With the casing it already wears, the click instead parts
      * the console from the one beside it at the nearest edge, or joins them
      * again (see {@link #toggleEdge}). Returns true if the item was one that
@@ -502,25 +502,49 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
 
     /** Items that act on the console itself rather than on a component. */
     private boolean useSpecialItem(ItemStack stack, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (stack.is(net.minecraft.world.item.Items.GLASS_PANE) && cabinet() != null) {
-            if (!level.isClientSide)
-                toggleWindow(level, pos, player, stack);
-            return true;
+        boolean shut = doorsClosed(level.getBlockState(pos));
+        // dressing the console takes a sneak-click, so that a dye or a casing in the hand
+        // while working the parts changes nothing by accident (see dresses)
+        if (player.isShiftKeyDown() && dresses(stack, level, pos, hit)) {
+            if (stack.is(net.minecraft.world.item.Items.GLASS_PANE)) {
+                if (!level.isClientSide)
+                    toggleWindow(level, pos, player, stack);
+                return true;
+            }
+            // behind shut doors only the outside can be worked on
+            if (!shut && applyPlateDye(stack, level, pos, player))
+                return true;
+            if (applyCasing(stack, level, pos, player, hit))
+                return true;
         }
-        // behind shut doors only the outside can be worked on: any other click opens them
-        if (doorsClosed(level.getBlockState(pos)))
-            return applyCasing(stack, level, pos, player, hit);
+        // any other click on a shut cabinet opens it
+        if (shut)
+            return false;
         if (stack.getItem() instanceof PanelBlueprintItem) {
             PanelBlueprintItem.useOnPanel(stack, level, pos, player);
             return true;
         }
-        if (applyPlateDye(stack, level, pos, player))
-            return true;
-        return applyCasing(stack, level, pos, player, hit);
+        return false;
     }
 
     /**
-     * Right-click with a dye paints the face plate that colour; gray dye puts
+     * Whether a sneak-click with this item changes the console's look: a dye
+     * (the plate), a casing (the body, or the join at an edge), a glass pane
+     * on a cabinet (its doors). The game doesn't pass a sneaking click with
+     * an item in hand to the block; for these items the mod asks it to (see
+     * {@code CreateControllingMod.onRightClickBlock}).
+     */
+    public boolean dresses(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
+        if (stack.isEmpty())
+            return false;
+        if (stack.is(net.minecraft.world.item.Items.GLASS_PANE))
+            return cabinet() != null;
+        return net.minecraft.world.item.DyeColor.getColor(stack) != null
+                || ConsoleCasing.byItemId(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()) != null;
+    }
+
+    /**
+     * Sneak-click with a dye paints the face plate that colour; gray dye puts
      * the standard plate back. One dye is used up, unless the plate already
      * has that colour. Returns true if the item was a dye.
      */

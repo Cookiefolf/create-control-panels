@@ -21,9 +21,9 @@ import org.jetbrains.annotations.Nullable;
  * textures; its face plate and the zinc trim of its parts stay as they are.
  *
  * Which blocks it accepts is Create's own rule (its allow and deny tags
- * included), asked of the Copycat Step. Right-clicking with a block applies
- * it; with a different block, swaps it and hands the old one back; with the
- * same block again, turns it (a log's axis). The designer removes it.
+ * included), asked of the Copycat Step. Sneak-clicking with a block applies
+ * it to a bare console; with the same block again, turns it (a log's axis).
+ * Another block is refused until the designer has taken the first one off.
  * A Copycat Panel, the casing it was made from, parts it from the console
  * beside it or joins them again, as a console's own casing does on any console.
  */
@@ -98,6 +98,13 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
         return AllBlocks.COPYCAT_STEP.get().getAcceptedBlockState(level, pos, stack, hit.getDirection());
     }
 
+    /** A copycat is dressed by the blocks Create's copycats accept, and by its own casing, the Copycat Panel. */
+    @Override
+    public boolean dresses(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
+        return super.dresses(stack, level, pos, hit) || stack.is(AllBlocks.COPYCAT_PANEL.get().asItem())
+                || acceptedMaterial(level, pos, stack, hit) != null;
+    }
+
     @Override
     protected boolean applyCasing(ItemStack stack, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         // a Copycat Panel is this console's own casing: like any console's, it parts or joins the nearest edge
@@ -119,6 +126,11 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
                 panel.turnMaterial(turned);
                 level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, .75f, .95f);
             }
+            return true;
+        }
+        // a console that already copies a block keeps it until that block is taken off
+        if (current != null) {
+            tell(player, "copycat_occupied");
             return true;
         }
 
