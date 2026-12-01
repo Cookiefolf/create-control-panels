@@ -194,8 +194,19 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     @Override
     public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
             LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        BlockState updated = super.updateShape(state, direction, neighborState, level, pos, neighborPos);
-        return updated.is(this) ? withConnections(updated, level, pos) : updated;
+        // not super: it pops the block off when what it was placed on goes (see canSurvive)
+        return withConnections(state, level, pos);
+    }
+
+    /**
+     * A console stays where it is when the block it was placed on is broken
+     * or moved away (players asked for it, and a locked cabinet could
+     * otherwise be had by breaking the block behind it). It can also be
+     * placed against anything.
+     */
+    @Override
+    public boolean canSurvive(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos) {
+        return true;
     }
 
     /**

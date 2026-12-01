@@ -329,6 +329,13 @@ public class CabinetGameTests {
         check(dev.mccastle91.createcontrolling.item.KeyItem.cut(blanks) == null && cut.equals(cabinet.lockId()),
                 "A blank was cut at a cabinet that has a lock");
 
+        // a console no longer drops when the block it stands on goes: nor does a cabinet, locked or not
+        helper.setBlock(POS.below(), Blocks.AIR.defaultBlockState());
+        helper.setBlock(consolePos.below(), Blocks.AIR.defaultBlockState());
+        check(helper.getBlockEntity(POS) == cabinet && cabinet.hasLock()
+                && helper.getBlockState(consolePos).is(CCContent.CONTROL_PANEL.get()),
+                "A console dropped when the block under it was taken away");
+
         // the key shuts and locks; then no click, no edit and no other key opens it
         check(click(helper, POS, 8, 7.5, CabinetKind.SURFACE.doorLift()) && open(helper, POS), "The unlocked cabinet did not open");
         check(block.useKey(key, level, abs, player) && cabinet.locked() && !open(helper, POS), "The key did not lock the cabinet");
