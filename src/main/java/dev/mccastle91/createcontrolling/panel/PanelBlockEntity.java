@@ -53,6 +53,8 @@ public class PanelBlockEntity extends BlockEntity {
     public static final String TAG_DOORS = "Doors";
     public static final String TAG_SEALED = "Sealed";
     public static final String TAG_WINDOW = "Window";
+    public static final String TAG_LOCK = "Lock";
+    public static final String TAG_LOCKED = "Locked";
     public static final int MAX_NAME_LENGTH = 32;
 
     private PanelLayout layout = new PanelLayout();
@@ -78,6 +80,10 @@ public class PanelBlockEntity extends BlockEntity {
 
     /** Whether a cabinet's doors are glazed: a frame around glass, which shows what is inside while they are shut. */
     private boolean windowed;
+    /** The cut of the key that works this cabinet's lock; null while it has no lock. */
+    @org.jetbrains.annotations.Nullable
+    private java.util.UUID lockId;
+    private boolean locked;
 
     /** How a cabinet is shut; an ordinary console has no doors and never saves this. */
     private DoorStyle doorStyle = DoorStyle.DEFAULT;
@@ -222,6 +228,43 @@ public class PanelBlockEntity extends BlockEntity {
         if (cabinet() == null || windowed == this.windowed)
             return false;
         this.windowed = windowed;
+        setChanged();
+        syncToClients();
+        return true;
+    }
+
+    /** The cut a key needs to work this cabinet's lock, or null if it has no lock. */
+    @org.jetbrains.annotations.Nullable
+    public java.util.UUID lockId() {
+        return lockId;
+    }
+
+    public boolean hasLock() {
+        return lockId != null;
+    }
+
+    /** Whether the cabinet is locked: its doors stay shut, and nothing about it can be changed. */
+    public boolean locked() {
+        return locked && lockId != null;
+    }
+
+    /** Fits a lock for keys of this cut, or takes the lock out (null); true if that changed anything. */
+    public boolean setLock(@org.jetbrains.annotations.Nullable java.util.UUID cut) {
+        if (cabinet() == null || java.util.Objects.equals(cut, lockId))
+            return false;
+        lockId = cut;
+        if (cut == null)
+            locked = false;
+        setChanged();
+        syncToClients();
+        return true;
+    }
+
+    /** Locks or unlocks a cabinet that has a lock; true if that changed anything. */
+    public boolean setLocked(boolean locked) {
+        if (lockId == null || locked == this.locked)
+            return false;
+        this.locked = locked;
         setChanged();
         syncToClients();
         return true;
@@ -868,6 +911,12 @@ public class PanelBlockEntity extends BlockEntity {
             tag.putString(TAG_DOORS, doorStyle.id());
         if (windowed)
             tag.putBoolean(TAG_WINDOW, true);
+        // the lock stays with the cabinet as an item too: picked up locked, it is set down locked
+        if (lockId != null) {
+            tag.putUUID(TAG_LOCK, lockId);
+            if (locked)
+                tag.putBoolean(TAG_LOCKED, true);
+        }
         if (material != null) {
             tag.put(TAG_MATERIAL, net.minecraft.nbt.NbtUtils.writeBlockState(material));
             if (!materialItem.isEmpty())
@@ -909,6 +958,10 @@ public class PanelBlockEntity extends BlockEntity {
         sealedEdges = tag.getInt(TAG_SEALED);
         boolean previousWindow = windowed;
         windowed = tag.getBoolean(TAG_WINDOW) && cabinet() != null;
+        // every full save and update tag carries the lock when there is one
+        boolean previousLock = lockId != null;
+        lockId = tag.hasUUID(TAG_LOCK) && cabinet() != null ? tag.getUUID(TAG_LOCK) : null;
+        locked = lockId != null && tag.getBoolean(TAG_LOCKED);
         DoorStyle previousDoors = doorStyle;
         doorStyle = DoorStyle.byId(tag.getString(TAG_DOORS));
         // every full save and update tag carries the plate's dye when it has one
@@ -953,7 +1006,7 @@ public class PanelBlockEntity extends BlockEntity {
             refreshNeighbourConnections();
         } else if (level != null && (!shape.equals(previousShape) || casing != previousCasing
                 || material != previousMaterial || plateColor != previousPlate || doorStyle != previousDoors
-                || windowed != previousWindow)) {
+                || windowed != previousWindow || (lockId != null) != previousLock)) {
             // The body is generated from this data: refresh it and re-mesh
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 8);

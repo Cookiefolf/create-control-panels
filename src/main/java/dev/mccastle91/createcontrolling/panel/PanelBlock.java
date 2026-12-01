@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import dev.mccastle91.createcontrolling.item.KeyItem;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
@@ -503,6 +504,13 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     /** Items that act on the console itself rather than on a component. */
     private boolean useSpecialItem(ItemStack stack, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         boolean shut = doorsClosed(level.getBlockState(pos));
+        if (useKey(stack, level, pos, player))
+            return true;
+        // a locked cabinet is not dressed, glazed or parted from its neighbours
+        if (shut && !stack.isEmpty() && lockedAt(level, pos)) {
+            refuseLocked(level, pos, player);
+            return true;
+        }
         // dressing the console takes a sneak-click, so that a dye or a casing in the hand
         // while working the parts changes nothing by accident (see dresses); a copycat's
         // block stays on a plain click (see dressesOnPlainClick)
@@ -538,7 +546,7 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     public boolean dresses(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
         if (stack.isEmpty())
             return false;
-        if (stack.is(net.minecraft.world.item.Items.GLASS_PANE))
+        if (stack.is(net.minecraft.world.item.Items.GLASS_PANE) || stack.getItem() instanceof KeyItem)
             return cabinet() != null;
         return net.minecraft.world.item.DyeColor.getColor(stack) != null
                 || ConsoleCasing.byItemId(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()) != null;
@@ -550,7 +558,126 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
      * copycat console takes its block this way.
      */
     public boolean dressesOnPlainClick(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
+        // a key works the cabinet's lock, whatever part is under the crosshair
+        return cabinet() != null && stack.getItem() instanceof KeyItem;
+    }
+
+    // --- Locks ---------------------------------------------------------------
+
+    /** Obsidian's: what a locked cabinet is like to break for someone without its key. */
+    private static final float LOCKED_HARDNESS = 50f;
+    private static final float LOCKED_BLAST_RESISTANCE = 1200f;
+
+    /** Whether the cabinet at {@code pos}, or one joined to it (they open as one), is locked. */
+    public static boolean lockedAt(Level level, BlockPos pos) {
+        if (!level.getBlockState(pos).hasProperty(OPEN))
+            return false;
+        if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel && panel.locked())
+            return true;
+        for (PanelBlockEntity cabinet : joinedConsoles(level, pos, MAX_DOOR_GROUP))
+            if (cabinet.locked())
+                return true;
         return false;
+    }
+
+    /** Tells a player the cabinet is locked, with a locked chest's rattle. Server side. */
+    public static void refuseLocked(Level level, BlockPos pos, @org.jetbrains.annotations.Nullable Player player) {
+        if (level.isClientSide)
+            return;
+        tell(player, "locked");
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.CHEST_LOCKED,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1f);
+    }
+
+    /**
+     * A click with a key on a cabinet; true if the item was a key and this is
+     * a cabinet. On a cabinet without a lock it fits one: a blank key is cut
+     * to the new lock, a cut key gets a lock that it (and every copy of it)
+     * already works. On a cabinet with a lock, its key locks it (shutting the
+     * doors) and unlocks it (opening them); a sneak-click with the key on an
+     * unlocked cabinet takes the lock out. Any other key is refused, a blank
+     * one too: keys are copied from a key, never from a lock. Cabinets joined
+     * into one are worked together, each by the keys that fit it.
+     */
+    public boolean useKey(ItemStack stack, Level level, BlockPos pos, Player player) {
+        if (cabinet() == null || !(stack.getItem() instanceof KeyItem)
+                || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+            return false;
+        if (level.isClientSide)
+            return true;
+        java.util.UUID cut = KeyItem.cut(stack);
+        java.util.List<PanelBlockEntity> group = joinedConsoles(level, pos, MAX_DOOR_GROUP);
+        float pitch;
+        if (!panel.hasLock()) {
+            if (cut == null) {
+                cut = java.util.UUID.randomUUID();
+                if (stack.getCount() == 1) {
+                    KeyItem.setCut(stack, cut);
+                } else {
+                    stack.shrink(1);
+                    ItemStack key = new ItemStack(stack.getItem());
+                    KeyItem.setCut(key, cut);
+                    player.getInventory().placeItemBackInInventory(key);
+                }
+                tell(player, "lock_fitted_cut");
+            } else {
+                tell(player, "lock_fitted");
+            }
+            for (PanelBlockEntity cabinet : group)
+                if (cabinet.cabinet() != null && !cabinet.hasLock())
+                    cabinet.setLock(cut);
+            pitch = 1.4f;
+        } else if (!panel.lockId().equals(cut)) {
+            tell(player, cut == null ? "key_blank_refused" : "key_wrong");
+            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.CHEST_LOCKED,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1f);
+            return true;
+        } else if (panel.locked()) {
+            for (PanelBlockEntity cabinet : group)
+                if (cut.equals(cabinet.lockId()))
+                    cabinet.setLocked(false);
+            tell(player, "unlocked");
+            setDoors(level, pos, true);
+            pitch = 1.2f;
+        } else if (player.isShiftKeyDown()) {
+            for (PanelBlockEntity cabinet : group)
+                if (cut.equals(cabinet.lockId()))
+                    cabinet.setLock(null);
+            tell(player, "lock_removed");
+            pitch = 0.7f;
+        } else {
+            setDoors(level, pos, false);
+            for (PanelBlockEntity cabinet : group)
+                if (cut.equals(cabinet.lockId()))
+                    cabinet.setLocked(true);
+            tell(player, "locked_now");
+            pitch = 0.9f;
+        }
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.TRIPWIRE_CLICK_ON,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.9f, pitch);
+        return true;
+    }
+
+    /** Locked, a cabinet is as slow to break as obsidian for anyone who doesn't carry its key. */
+    @Override
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        float progress = super.getDestroyProgress(state, player, level, pos);
+        if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel && panel.locked()
+                && !KeyItem.holds(player, panel.lockId())) {
+            float hardness = state.getDestroySpeed(level, pos);
+            if (hardness > 0 && hardness < LOCKED_HARDNESS)
+                progress *= hardness / LOCKED_HARDNESS;
+        }
+        return progress;
+    }
+
+    /** And it stands up to a blast like obsidian. */
+    @Override
+    public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos,
+                                        net.minecraft.world.level.Explosion explosion) {
+        if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel && panel.locked())
+            return LOCKED_BLAST_RESISTANCE;
+        return super.getExplosionResistance(state, level, pos, explosion);
     }
 
     /**
@@ -577,6 +704,8 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
      */
     public static void setDoors(Level level, BlockPos pos, boolean open) {
         if (level.isClientSide || !level.getBlockState(pos).hasProperty(OPEN))
+            return;
+        if (open && lockedAt(level, pos))
             return;
         boolean any = false;
         for (PanelBlockEntity cabinet : joinedConsoles(level, pos, MAX_DOOR_GROUP)) {
@@ -628,7 +757,10 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         boolean sneaking = player.isShiftKeyDown();
         // a shut cabinet does one thing: it opens
         if (doorsClosed(state)) {
-            setDoors(level, pos, true);
+            if (lockedAt(level, pos))
+                refuseLocked(level, pos, player);
+            else
+                setDoors(level, pos, true);
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         Optional<ConsolePicker.Pick> pick = Optional.empty();

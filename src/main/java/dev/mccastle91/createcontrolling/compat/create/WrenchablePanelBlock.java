@@ -63,6 +63,11 @@ public class WrenchablePanelBlock extends PanelBlock implements IWrenchable {
 
     @Override
     public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
+        // a locked cabinet is not picked up
+        if (lockedAt(context.getLevel(), context.getClickedPos())) {
+            refuseLocked(context.getLevel(), context.getClickedPos(), context.getPlayer());
+            return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
+        }
         if (!dev.mccastle91.createcontrolling.config.CCConfig.sneakWrenchOpensDesigner)
             return IWrenchable.super.onSneakWrenched(state, context);
         if (context.getLevel().isClientSide && dev.mccastle91.createcontrolling.client.CCClientHooks.OPEN_DESIGNER != null)
@@ -75,6 +80,10 @@ public class WrenchablePanelBlock extends PanelBlock implements IWrenchable {
         // a cabinet has no angle to step through: the wrench steps through the ways it can be shut
         if (cabinet() != null) {
             net.minecraft.world.level.Level level = context.getLevel();
+            if (lockedAt(level, context.getClickedPos())) {
+                refuseLocked(level, context.getClickedPos(), context.getPlayer());
+                return InteractionResult.sidedSuccess(level.isClientSide);
+            }
             if (!(level.getBlockEntity(context.getClickedPos())
                     instanceof dev.mccastle91.createcontrolling.panel.PanelBlockEntity cabinet))
                 return InteractionResult.PASS;

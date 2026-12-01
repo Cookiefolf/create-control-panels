@@ -35,6 +35,8 @@ public class CreatePanelBlockEntity extends PanelBlockEntity implements IHaveGog
     public static final ModelProperty<net.minecraft.world.item.DyeColor> PLATE_PROPERTY = new ModelProperty<>();
     public static final ModelProperty<DoorStyle> DOORS_PROPERTY = new ModelProperty<>();
     public static final ModelProperty<Boolean> WINDOW_PROPERTY = new ModelProperty<>();
+    /** Whether a lock is fitted: the doors then show its plate. */
+    public static final ModelProperty<Boolean> LOCK_PROPERTY = new ModelProperty<>();
 
     private static final int MAX_GOGGLE_LINES = 8;
     /**
@@ -57,6 +59,7 @@ public class CreatePanelBlockEntity extends PanelBlockEntity implements IHaveGog
                 .with(PLATE_PROPERTY, plateColor())
                 .with(DOORS_PROPERTY, doorStyle())
                 .with(WINDOW_PROPERTY, windowed())
+                .with(LOCK_PROPERTY, hasLock())
                 .build();
     }
 

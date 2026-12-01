@@ -71,6 +71,8 @@ public final class PanelEditOps {
         if (OP_SET_OPEN.equals(op.getString(KEY_OP))) {
             if (panel.cabinet() == null || panel.getLevel() == null || panel.doorsClosed() != op.getBoolean("Open"))
                 return false;
+            if (op.getBoolean("Open") && PanelBlock.lockedAt(panel.getLevel(), panel.getBlockPos()))
+                return false;
             PanelBlock.setDoors(panel.getLevel(), panel.getBlockPos(), op.getBoolean("Open"));
             return true;
         }

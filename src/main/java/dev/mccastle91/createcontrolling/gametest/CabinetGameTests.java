@@ -265,6 +265,125 @@ public class CabinetGameTests {
         helper.succeed();
     }
 
+    /** Locks and keys: a blank is cut to a new lock, its key locks and unlocks, nothing else gets in. */
+    @GameTest(template = EMPTY)
+    public void aCabinetLocksWithItsKey(GameTestHelper helper) {
+        PanelBlockEntity cabinet = place(helper, POS, CabinetKind.SURFACE);
+        var level = helper.getLevel();
+        BlockPos abs = helper.absolutePos(POS);
+        PanelBlock block = (PanelBlock) cabinet.getBlockState().getBlock();
+        //? if >=1.21 {
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        //?} else {
+        /*var player = helper.makeMockPlayer();
+        *///?}
+        var keyItem = CCContent.KEY.get();
+        var blanks = new net.minecraft.world.item.ItemStack(keyItem, 2);
+
+        // an ordinary console takes no lock
+        BlockPos consolePos = new BlockPos(3, 1, 1);
+        helper.setBlock(consolePos, CCContent.CONTROL_PANEL.getDefaultState()
+                .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR));
+        check(!CCContent.CONTROL_PANEL.get().useKey(blanks, level, helper.absolutePos(consolePos), player),
+                "A console without doors took a lock");
+
+        // a blank key fits a lock and is cut to it; the other blank stays blank
+        check(block.useKey(blanks, level, abs, player) && cabinet.hasLock() && !cabinet.locked(), "A blank key fitted no lock");
+        check(blanks.getCount() == 1 && dev.mccastle91.createcontrolling.item.KeyItem.cut(blanks) == null,
+                "The second blank should stay blank");
+        var key = net.minecraft.world.item.ItemStack.EMPTY;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++)
+            if (dev.mccastle91.createcontrolling.item.KeyItem.cut(player.getInventory().getItem(slot)) != null)
+                key = player.getInventory().getItem(slot);
+        java.util.UUID cut = cabinet.lockId();
+        check(cut != null && cut.equals(dev.mccastle91.createcontrolling.item.KeyItem.cut(key)), "The cut key was not handed over");
+        // a lock is never copied onto a blank
+        block.useKey(blanks, level, abs, player);
+        check(dev.mccastle91.createcontrolling.item.KeyItem.cut(blanks) == null && cut.equals(cabinet.lockId()),
+                "A blank was cut at a cabinet that has a lock");
+
+        // the key shuts and locks; then no click, no edit and no other key opens it
+        check(click(helper, POS, 8, 7.5, CabinetKind.SURFACE.doorLift()) && open(helper, POS), "The unlocked cabinet did not open");
+        check(block.useKey(key, level, abs, player) && cabinet.locked() && !open(helper, POS), "The key did not lock the cabinet");
+        click(helper, POS, 8, 7.5, CabinetKind.SURFACE.doorLift());
+        check(!open(helper, POS), "A locked cabinet opened to a click");
+        CompoundTag open = new CompoundTag();
+        open.putString(PanelEditOps.KEY_OP, PanelEditOps.OP_SET_OPEN);
+        open.putBoolean("Open", true);
+        check(!PanelEditOps.apply(cabinet, open, level.registryAccess(), CostPayer.FREE) && !open(helper, POS),
+                "A locked cabinet opened to an edit");
+        check(PanelBlock.lockedAt(level, abs), "The cabinet does not count as locked");
+        var wrong = new net.minecraft.world.item.ItemStack(keyItem);
+        dev.mccastle91.createcontrolling.item.KeyItem.setCut(wrong, java.util.UUID.randomUUID());
+        block.useKey(wrong, level, abs, player);
+        check(cabinet.locked() && cut.equals(cabinet.lockId()), "Another key worked the lock");
+
+        // without its key it breaks like obsidian, with it like any cabinet
+        key = key.copy();
+        player.getInventory().clearContent();
+        float slow = cabinet.getBlockState().getDestroyProgress(player, level, abs);
+        player.getInventory().add(key.copy());
+        float fast = cabinet.getBlockState().getDestroyProgress(player, level, abs);
+        check(slow > 0 && fast > slow * 5, "Breaking a locked cabinet: " + fast + " with the key, " + slow + " without");
+
+        // a copy from the crafting grid is as good as the key
+        var grid = java.util.List.of(key.copy(), new net.minecraft.world.item.ItemStack(keyItem));
+        //? if >=1.21 {
+        var input = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, grid);
+        var copy = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
+                .map(recipe -> recipe.value().assemble(input, level.registryAccess())).orElse(net.minecraft.world.item.ItemStack.EMPTY);
+        //?} else {
+        /*var input = new net.minecraft.world.inventory.TransientCraftingContainer(
+                new net.minecraft.world.inventory.AbstractContainerMenu(null, -1) {
+                    @Override
+                    public net.minecraft.world.item.ItemStack quickMoveStack(net.minecraft.world.entity.player.Player who, int slot) {
+                        return net.minecraft.world.item.ItemStack.EMPTY;
+                    }
+
+                    @Override
+                    public boolean stillValid(net.minecraft.world.entity.player.Player who) {
+                        return true;
+                    }
+                }, 2, 1);
+        input.setItem(0, grid.get(0));
+        input.setItem(1, grid.get(1));
+        var copy = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
+                .map(recipe -> recipe.assemble(input, level.registryAccess())).orElse(net.minecraft.world.item.ItemStack.EMPTY);
+        *///?}
+        check(copy.getCount() == 1 && cut.equals(dev.mccastle91.createcontrolling.item.KeyItem.cut(copy)),
+                "Crafting a key with a blank gave " + copy);
+
+        // the copy unlocks (and opens); a second cabinet takes a lock for the same key
+        check(block.useKey(copy, level, abs, player) && !cabinet.locked() && open(helper, POS), "The copy did not unlock");
+        BlockPos otherPos = new BlockPos(1, 1, 3);
+        helper.setBlock(otherPos, CCContent.EMBEDDED_CABINET.getDefaultState()
+                .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR));
+        PanelBlockEntity other = (PanelBlockEntity) helper.getBlockEntity(otherPos);
+        check(CCContent.EMBEDDED_CABINET.get().useKey(copy, level, helper.absolutePos(otherPos), player)
+                && cut.equals(other.lockId()), "A cut key did not fit a lock keyed to itself");
+
+        // the lock travels with the cabinet as an item
+        check(block.useKey(copy, level, abs, player) && cabinet.locked(), "The cabinet did not lock again");
+        var item = new net.minecraft.world.item.ItemStack(block);
+        cabinet.writeToItem(item);
+        helper.setBlock(POS, Blocks.AIR.defaultBlockState());
+        PanelBlockEntity again = place(helper, POS, CabinetKind.SURFACE);
+        //? if >=1.21 {
+        again.applyComponentsFromItemStack(item);
+        net.minecraft.world.item.BlockItem.updateCustomBlockEntityTag(level, null, abs, item);
+        //?} else {
+        /*net.minecraft.world.item.BlockItem.updateCustomBlockEntityTag(level, null, abs, item);
+        *///?}
+        again = (PanelBlockEntity) helper.getBlockEntity(POS);
+        check(again.locked() && cut.equals(again.lockId()), "A locked cabinet set down again was not locked");
+
+        // unlocked, a sneak-click with the key takes the lock out
+        check(block.useKey(copy, level, abs, player) && !again.locked(), "The cabinet set down again did not unlock");
+        player.setShiftKeyDown(true);
+        check(block.useKey(copy, level, abs, player) && !again.hasLock(), "The lock was not taken out");
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY)
     public void joinedCabinetsOpenTogetherAndTheEmbeddedOneIsAWholeBlock(GameTestHelper helper) {
         // two single doors hinged on their outer sides: one wide pair

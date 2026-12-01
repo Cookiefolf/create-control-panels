@@ -135,6 +135,16 @@ public final class CCContent {
             .item("panel_blueprint", PanelBlueprintItem::new)
             .register();
 
+    /** A cabinet's key (0.3.0): blank until it is cut to a lock. */
+    public static final ItemEntry<dev.mccastle91.createcontrolling.item.KeyItem> KEY = REGISTRATE
+            .item("key", dev.mccastle91.createcontrolling.item.KeyItem::new)
+            .register();
+
+    public static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<dev.mccastle91.createcontrolling.item.KeyCopyRecipe>> KEY_COPY =
+            REGISTRATE.simple("key_copy", net.minecraft.core.registries.Registries.RECIPE_SERIALIZER,
+                    () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(
+                            dev.mccastle91.createcontrolling.item.KeyCopyRecipe::new));
+
     public static final BlockEntityEntry<CreatePanelBlockEntity> CONTROL_PANEL_ENTITY = REGISTRATE
             .blockEntity("control_panel", CreatePanelBlockEntity::new)
             .validBlocks(CONTROL_PANEL, COPYCAT_CONTROL_PANEL, SURFACE_CABINET, EMBEDDED_CABINET,

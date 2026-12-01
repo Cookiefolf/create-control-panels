@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "create_controlling:item/key"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "create_controlling:cut": 1
+      },
+      "model": "create_controlling:item/key_cut"
+    }
+  ]
+}

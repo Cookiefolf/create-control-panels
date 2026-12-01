@@ -91,9 +91,10 @@ public final class ConsoleMesh {
      * @param trim      the metal of the door handles: the casing's trim, as on the parts
      * @param windowed  whether the doors are glazed: a frame around a pane of {@code glass}
      * @param drawGlass whether this mesh is for a render layer the glass is drawn in
+     * @param lock      whether a lock is fitted: its plate shows under the handle of one leaf
      */
     public record Cabinet(CabinetKind kind, DoorStyle doors, boolean open, TextureAtlasSprite trim,
-                          boolean windowed, TextureAtlasSprite glass, boolean drawGlass) {
+                          boolean windowed, TextureAtlasSprite glass, boolean drawGlass, boolean lock) {
     }
 
     /** Lightmap value baked into a quad that glows whatever the light around it (magma, a lit lamp). */
@@ -522,8 +523,11 @@ public final class ConsoleMesh {
         boolean open = cabinet.open();
         // a copied block shows on a door what it shows on the cabinet's front, whichever way the door stands
         skinSide = orientation.rotate(Direction.UP);
-        for (CabinetGeometry.Leaf leaf : CabinetGeometry.leaves(cabinet.kind(), cabinet.doors(), joins(c))) {
+        java.util.List<CabinetGeometry.Leaf> leaves = CabinetGeometry.leaves(cabinet.kind(), cabinet.doors(), joins(c));
+        for (CabinetGeometry.Leaf leaf : leaves) {
             openLeaf = open ? leaf : null;
+            // one lock to a cabinet: on the last leaf, the right one of a pair
+            boolean lock = cabinet.lock() && leaf == leaves.get(leaves.size() - 1);
             // texture px from face coordinates, per axis {sign, offset}: across the leaf it is the
             // design x the leaf has when shut, through the leaf it is the frame band
             float[] tx, tl, ty = { 1, 0 };
@@ -540,6 +544,8 @@ public final class ConsoleMesh {
             if (!cabinet.windowed()) {
                 faceBox(casing, leaf.box(open), tx, ty, tl, true);
                 faceBox(cabinet.trim(), leaf.handleBox(open), tx, ty, tl, true);
+                if (lock)
+                    faceBox(cabinet.trim(), leaf.lockBox(open, CabinetGeometry.HANDLE_MARGIN), tx, ty, tl, true);
                 continue;
             }
             // glazed: a frame of four bars around a thin pane set in the middle of the leaf's thickness
@@ -552,6 +558,8 @@ public final class ConsoleMesh {
             float pane = (thick - CabinetGeometry.GLASS_THICKNESS) / 2f;
             faceBox(cabinet.glass(), leaf.box(f, w - f, pane, thick - pane, top + f, bottom - f, open), tx, ty, tl, true);
             faceBox(cabinet.trim(), leaf.handleBox(open, 0), tx, ty, tl, true);
+            if (lock)
+                faceBox(cabinet.trim(), leaf.lockBox(open, 0), tx, ty, tl, true);
         }
         openLeaf = null;
         skinSide = null;

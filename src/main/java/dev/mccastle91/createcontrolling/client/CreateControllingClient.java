@@ -92,6 +92,11 @@ public final class CreateControllingClient {
                 CCContent.PANEL_BLUEPRINT.get(),
                 McCompat.id(dev.mccastle91.createcontrolling.CreateControlling.MOD_ID, "filled"),
                 (stack, level, entity, seed) -> PanelBlueprintItem.partCount(stack) > 0 ? 1f : 0f));
+        // and a key's whether it is cut
+        event.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(
+                CCContent.KEY.get(),
+                McCompat.id(dev.mccastle91.createcontrolling.CreateControlling.MOD_ID, "cut"),
+                (stack, level, entity, seed) -> dev.mccastle91.createcontrolling.item.KeyItem.cut(stack) != null ? 1f : 0f));
     }
 
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {

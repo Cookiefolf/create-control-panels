@@ -107,7 +107,8 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
     public boolean dresses(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
         if (stack.isEmpty())
             return false;
-        if (stack.is(net.minecraft.world.item.Items.GLASS_PANE))
+        if (stack.is(net.minecraft.world.item.Items.GLASS_PANE)
+                || stack.getItem() instanceof dev.mccastle91.createcontrolling.item.KeyItem)
             return cabinet() != null;
         return net.minecraft.world.item.DyeColor.getColor(stack) != null || stack.is(AllBlocks.COPYCAT_PANEL.get().asItem());
     }
@@ -118,6 +119,8 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
      */
     @Override
     public boolean dressesOnPlainClick(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
+        if (super.dressesOnPlainClick(stack, level, pos, hit))
+            return true;
         if (stack.isEmpty() || dresses(stack, level, pos, hit) || acceptedMaterial(level, pos, stack, hit) == null)
             return false;
         // a shut cabinet that already has its block is opened by the click, like any other

@@ -22,6 +22,10 @@ public final class CabinetGeometry {
     public static final float HANDLE_WIDTH = 1f;
     public static final float HANDLE_LENGTH = 3f;
     public static final float HANDLE_MARGIN = 1.5f;
+    /** A lock's plate on the door: under the handle, as wide as it, and nearly flat. */
+    public static final float LOCK_HEIGHT = 0.25f;
+    public static final float LOCK_LENGTH = 1.5f;
+    public static final float LOCK_GAP = 0.5f;
     /** A glazed door: the width of the frame around its glass, and how thick the glass is, px. */
     public static final float WINDOW_FRAME = 1f;
     public static final float GLASS_THICKNESS = 0.25f;
@@ -133,6 +137,12 @@ public final class CabinetGeometry {
         /** Its handle: a short bar by the free edge, half way along. */
         public float[] handleBox(boolean open) {
             return handleBox(open, HANDLE_MARGIN);
+        }
+
+        /** The plate of a lock, under the handle (see {@link #handleBox(boolean, float)} for {@code margin}). */
+        public float[] lockBox(boolean open, float margin) {
+            float a1 = width - margin, y0 = (top + bottom) / 2f + HANDLE_LENGTH / 2f + LOCK_GAP;
+            return box(a1 - HANDLE_WIDTH, a1, -LOCK_HEIGHT, 0, y0, y0 + LOCK_LENGTH, open);
         }
 
         /** The handle {@code margin} px in from the free edge: on a glazed leaf it sits on the frame, at the edge itself. */
