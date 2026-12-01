@@ -47,6 +47,9 @@ public final class ComponentCosts {
                 return false;
             if (isTag())
                 return stack.is(TagKey.create(Registries.ITEM, location(key.substring(1))));
+            // a key as a material is a blank one: a cut key is somebody's key, never spent on a part
+            if (dev.mccastle91.createcontrolling.item.KeyItem.cut(stack) != null)
+                return false;
             return stack.is(resolve(key));
         }
 
@@ -77,7 +80,7 @@ public final class ComponentCosts {
         cost(PanelElements.LARGE_BUTTON, "#minecraft:wooden_pressure_plates", 1, "minecraft:glowstone_dust", 1);
         cost(PanelElements.TOGGLE_SWITCH, "minecraft:lever", 1);
         cost(PanelElements.COVERED_SWITCH, "minecraft:lever", 1, "create:iron_sheet", 1);
-        cost(PanelElements.KEY_SWITCH, "minecraft:lever", 1, "create:brass_sheet", 1);
+        cost(PanelElements.KEY_SWITCH, "minecraft:lever", 1, "create_controlling:key", 1);
         cost(PanelElements.KNOB, "create:analog_lever", 1);
         cost(PanelElements.SLIDER_H, "create:analog_lever", 1);
         cost(PanelElements.SLIDER_V, "create:analog_lever", 1);

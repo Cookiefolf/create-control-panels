@@ -283,7 +283,7 @@ public class CabinetGameTests {
             check(copycat.casing() == dev.mccastle91.createcontrolling.panel.ConsoleCasing.COPYCAT
                     && copycat.shape().equals(kind.shape()), "Copycat cabinet casing or shape: " + entry.getId());
             copycat.setMaterial(Blocks.OAK_PLANKS.defaultBlockState(), new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS));
-            // shut and already dressed, a click with a block opens it like any other click
+            // already dressed, a click with a block is a click like any other: shut, it opens
             BlockPos at = helper.absolutePos(pos);
             BlockHitResult onDoor = new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false);
             var stone = new net.minecraft.world.item.ItemStack(Blocks.STONE);
@@ -291,8 +291,8 @@ public class CabinetGameTests {
                     "A block click on a shut, dressed copycat cabinet would not open it: " + entry.getId());
             check(!open(helper, pos) && click(helper, pos, 8, 8, kind.doorLift()) && open(helper, pos),
                     "Copycat cabinet did not open: " + entry.getId());
-            check(entry.get().dressesOnPlainClick(stone, helper.getLevel(), at, onDoor),
-                    "An open copycat cabinet should answer a block click itself: " + entry.getId());
+            check(!entry.get().dressesOnPlainClick(stone, helper.getLevel(), at, onDoor),
+                    "An open, dressed copycat cabinet should take a block click as any click: " + entry.getId());
             check(copycat.material() != null && copycat.material().is(Blocks.OAK_PLANKS), "Copycat cabinet lost its block");
         }
         helper.succeed();
@@ -505,7 +505,7 @@ public class CabinetGameTests {
         helper.succeed();
     }
 
-    /** The key switch: an ordinary console's one lockable part. */
+    /** The key switch: an ordinary console's one lockable part, worked by the key that sits in it. */
     @GameTest(template = EMPTY)
     public void aKeySwitchTurnsOnlyForItsKey(GameTestHelper helper) {
         for (int x = 0; x < 5; x++)
@@ -525,32 +525,67 @@ public class CabinetGameTests {
         *///?}
         var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
 
-        // no key yet: an empty hand does nothing, and nobody is no hand at all
+        var keyItem = CCContent.KEY.get();
+        var off = net.minecraft.world.InteractionHand.OFF_HAND;
+        var empty = net.minecraft.world.item.ItemStack.EMPTY;
+        part.setPaid(java.util.List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEVER),
+                new net.minecraft.world.item.ItemStack(keyItem)));
+
+        // a new switch has its key in it: anyone turns it, a computer too
+        check(part.keyIn() && console.clickElement(part.id(), 0, 1, 1, false, player) && part.isOn(),
+                "A new key switch did not turn");
+        check(part.operate(0) && !part.isOn() && part.operate(15) && part.isOn(), "A computer did not set a key switch with its key in");
+        // a sneak-click takes the key out, cut to the switch; the switch stays as it was left
+        check(console.clickElement(part.id(), 0, 1, 1, true, player) && !part.keyIn() && part.isOn()
+                && part.cut() != null && part.cut().equals(dev.mccastle91.createcontrolling.item.KeyItem.cut(player.getItemInHand(hand))),
+                "A sneak-click did not hand over the switch's key");
+        check(part.paid().size() == 1 && part.paid().get(0).is(net.minecraft.world.item.Items.LEVER),
+                "With its key out a key switch should give back only its lever");
+        var key = player.getItemInHand(hand);
+        // without the key nothing turns it: no hand, no other key, no blank, no computer
+        player.setItemInHand(hand, empty);
         check(!console.clickElement(part.id(), 0, 1, 1, false, player) && !console.clickElement(part.id(), 1, 1, false)
-                && part.cut() == null && !part.isOn(), "A key switch without a key was worked");
-        // the first key clicked on it becomes its key (a blank is cut), and does not turn it yet
-        var key = new net.minecraft.world.item.ItemStack(CCContent.KEY.get());
-        player.setItemInHand(hand, key);
-        check(console.clickElement(part.id(), 0, 1, 1, false, player) && part.cut() != null && !part.isOn()
-                && part.cut().equals(dev.mccastle91.createcontrolling.item.KeyItem.cut(key)), "The switch did not take the key");
-        // with the key it turns; without, or with another, it stays
-        check(console.clickElement(part.id(), 0, 1, 1, false, player) && part.isOn(), "The key did not turn its switch");
-        player.setItemInHand(hand, net.minecraft.world.item.ItemStack.EMPTY);
-        check(!console.clickElement(part.id(), 0, 1, 1, false, player) && part.isOn(), "The switch turned without its key");
-        var other = new net.minecraft.world.item.ItemStack(CCContent.KEY.get());
+                && !part.operate(0) && part.isOn() && !part.keyIn(), "A key switch turned without its key");
+        var other = new net.minecraft.world.item.ItemStack(keyItem);
         dev.mccastle91.createcontrolling.item.KeyItem.setCut(other, java.util.UUID.randomUUID());
         player.setItemInHand(hand, other);
-        check(!console.clickElement(part.id(), 0, 1, 1, false, player) && part.isOn(), "Another key turned the switch");
-        // nothing but a hand operates it (a computer goes through operate)
-        check(!part.operate(0) && part.isOn(), "The switch was operated without a hand");
-        // in the off hand the key works too, and the switch remembers its key through a save
-        player.setItemInHand(hand, net.minecraft.world.item.ItemStack.EMPTY);
-        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, key);
-        check(console.clickElement(part.id(), 0, 1, 1, false, player) && !part.isOn(), "The key in the off hand did not turn the switch");
+        check(!console.clickElement(part.id(), 0, 1, 1, false, player) && !part.keyIn(), "Another key went into the switch");
+        player.setItemInHand(hand, new net.minecraft.world.item.ItemStack(keyItem));
+        check(!console.clickElement(part.id(), 0, 1, 1, false, player) && !part.keyIn(), "A blank key went into the switch");
+        // a dyed copy in the off hand: the click takes it in, and does not turn the switch
+        player.setItemInHand(hand, empty);
+        dev.mccastle91.createcontrolling.item.KeyItem.setColor(key, net.minecraft.world.item.DyeColor.BLUE);
+        player.setItemInHand(off, key);
+        check(console.clickElement(part.id(), 0, 1, 1, false, player) && part.keyIn() && part.isOn()
+                && player.getItemInHand(off).isEmpty() && part.keyColor() == net.minecraft.world.item.DyeColor.BLUE,
+                "The switch did not take its key from the off hand");
+        check(part.paid().size() == 2, "With its key in a key switch should give back a lever and a key");
+        check(console.clickElement(part.id(), 0, 1, 1, false, player) && !part.isOn(), "The switch did not turn with its key back in");
+        // saved and loaded it is the same switch, and its key comes out as it went in
         var copy = dev.mccastle91.createcontrolling.panel.PanelLayout.load(
                 console.getLayout().save(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
         check(copy.elementById(part.id()).orElse(null) instanceof dev.mccastle91.createcontrolling.panel.element.KeySwitchElement saved
-                && part.cut().equals(saved.cut()), "The switch forgot its key");
+                && part.cut().equals(saved.cut()) && saved.keyIn() && saved.keyColor() == net.minecraft.world.item.DyeColor.BLUE,
+                "The switch forgot its key");
+        check(console.clickElement(part.id(), 0, 1, 1, true, player)
+                && dev.mccastle91.createcontrolling.item.KeyItem.color(player.getItemInHand(hand)) == net.minecraft.world.item.DyeColor.BLUE,
+                "The key lost its colour in the switch");
+        // off a Key Ring in the hand
+        var ring = new net.minecraft.world.item.ItemStack(CCContent.KEY_RING.get());
+        dev.mccastle91.createcontrolling.item.KeyRingItem.setKeys(ring, java.util.List.of(other, player.getItemInHand(hand)),
+                helper.getLevel().registryAccess());
+        player.setItemInHand(hand, ring);
+        check(console.clickElement(part.id(), 0, 1, 1, false, player) && part.keyIn()
+                && dev.mccastle91.createcontrolling.item.KeyRingItem.count(ring, helper.getLevel().registryAccess()) == 1,
+                "The switch did not take its key off the ring");
+        // a cut key is never spent as a part's material; a blank is
+        var line = dev.mccastle91.createcontrolling.panel.ComponentCosts.costOf(PanelElements.KEY_SWITCH);
+        if (!line.isEmpty())
+            check(line.stream().anyMatch(cost -> cost.matches(new net.minecraft.world.item.ItemStack(keyItem)))
+                    && line.stream().noneMatch(cost -> cost.matches(other)), "A key switch should cost a blank key, never a cut one");
+        // drawn on a blueprint it is a new switch with a new key
+        part.renew();
+        check(part.keyIn() && part.cut() == null && !part.isOn(), "A drawn key switch should be a new one");
         helper.succeed();
     }
 

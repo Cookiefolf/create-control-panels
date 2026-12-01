@@ -5,13 +5,11 @@ import dev.mccastle91.createcontrolling.panel.ConsoleCasing;
 import dev.mccastle91.createcontrolling.panel.PanelBlock;
 import dev.mccastle91.createcontrolling.panel.PanelBlockEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,8 +20,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * Which blocks it accepts is Create's own rule (its allow and deny tags
  * included), asked of the Copycat Step. Sneak-clicking with a block applies
- * it to a bare console; with the same block again, turns it (a log's axis).
- * Another block is refused until the designer has taken the first one off.
+ * it to a bare console. Once it has a block, a click with a block is a click
+ * like any other until the designer has taken the block off.
  * A Copycat Panel, the casing it was made from, parts it from the console
  * beside it or joins them again, as a console's own casing does on any console.
  */
@@ -114,8 +112,10 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
     }
 
     /**
-     * A plain click, as on Create's copycats: a block it can copy is applied,
-     * or turned. A sneaking click with a block places the block.
+     * A plain click, as on Create's copycats: a bare console takes a block it
+     * can copy. One that has its block takes no other, and says nothing: the
+     * click works the console as an empty hand would. A sneaking click with
+     * a block places the block.
      */
     @Override
     public boolean dressesOnPlainClick(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
@@ -123,9 +123,7 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
             return true;
         if (stack.isEmpty() || dresses(stack, level, pos, hit) || acceptedMaterial(level, pos, stack, hit) == null)
             return false;
-        // a shut cabinet that already has its block is opened by the click, like any other
-        return !(doorsClosed(level.getBlockState(pos)) && level.getBlockEntity(pos) instanceof PanelBlockEntity panel
-                && panel.material() != null);
+        return !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel && panel.material() != null);
     }
 
     @Override
@@ -142,20 +140,9 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
         if (level.isClientSide)
             return true;
 
-        BlockState current = panel.material();
-        if (current != null && current.is(material.getBlock())) {
-            BlockState turned = turned(current);
-            if (turned != null) {
-                panel.turnMaterial(turned);
-                level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, .75f, .95f);
-            }
-            return true;
-        }
         // a console that already copies a block keeps it until that block is taken off
-        if (current != null) {
-            tell(player, "copycat_occupied");
-            return true;
-        }
+        if (panel.material() != null)
+            return false;
 
         ItemStack previous = panel.setMaterial(material, stack);
         level.playSound(null, pos, material.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 1, .75f);
@@ -165,22 +152,5 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
                 player.getInventory().placeItemBackInInventory(previous);
         }
         return true;
-    }
-
-    /** The next way round for a block that has one, as Create's copycats cycle them; null if it has none. */
-    @Nullable
-    private static BlockState turned(BlockState material) {
-        if (material.hasProperty(BlockStateProperties.FACING))
-            return material.cycle(BlockStateProperties.FACING);
-        if (material.hasProperty(BlockStateProperties.HORIZONTAL_FACING))
-            return material.setValue(BlockStateProperties.HORIZONTAL_FACING,
-                    material.getValue(BlockStateProperties.HORIZONTAL_FACING).getClockWise());
-        if (material.hasProperty(BlockStateProperties.AXIS))
-            return material.cycle(BlockStateProperties.AXIS);
-        if (material.hasProperty(BlockStateProperties.HORIZONTAL_AXIS))
-            return material.cycle(BlockStateProperties.HORIZONTAL_AXIS);
-        if (material.hasProperty(BlockStateProperties.LIT))
-            return material.cycle(BlockStateProperties.LIT);
-        return null;
     }
 }

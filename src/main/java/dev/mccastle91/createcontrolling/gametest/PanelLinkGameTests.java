@@ -630,15 +630,19 @@ public class PanelLinkGameTests {
         if (player.getMainHandItem().getCount() != 1)
             throw new GameTestAssertException("Applying a block should use one up");
         //?}
+        // once it has a block, a click with a block changes nothing: not the same block, not another
         use(helper, player, PANEL_POS, player.getMainHandItem());
-        if (panel.material() == log || !panel.material().is(Blocks.OAK_LOG))
-            throw new GameTestAssertException("The same block again should turn the log");
-
-        // another block is refused until the first is taken off (the designer's Take Block)
+        if (panel.material() != log)
+            throw new GameTestAssertException("The same block again should leave the log as it is");
         ItemStack stone = new ItemStack(Items.STONE, 2);
         use(helper, player, PANEL_POS, stone);
-        if (!panel.material().is(Blocks.OAK_LOG) || stone.getCount() != 2)
+        if (panel.material() != log || stone.getCount() != 2)
             throw new GameTestAssertException("Another block replaced the log without it being taken off");
+        var onTop = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(helper.absolutePos(PANEL_POS)), Direction.UP,
+                helper.absolutePos(PANEL_POS), false);
+        if (((PanelBlock) helper.getBlockState(PANEL_POS).getBlock()).dressesOnPlainClick(stone, helper.getLevel(),
+                helper.absolutePos(PANEL_POS), onTop))
+            throw new GameTestAssertException("A dressed copycat console should take a click with a block as any click");
         panel.clearMaterial();
         use(helper, player, PANEL_POS, stone);
         if (!panel.material().is(Blocks.STONE))

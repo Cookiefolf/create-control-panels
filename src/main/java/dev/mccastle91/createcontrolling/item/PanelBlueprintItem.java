@@ -132,8 +132,12 @@ public class PanelBlueprintItem extends Item {
             }
             // a copy of its own, without what was paid for the console's parts: a drawing owns no items
             PanelLayout copy = PanelLayout.load(panel.getLayout().save(registries), registries);
-            for (PanelElement element : copy.elements())
+            for (PanelElement element : copy.elements()) {
                 element.setPaid(List.of());
+                // a drawn key switch is a new one: the copy gives nobody a key to the console copied
+                if (element instanceof dev.mccastle91.createcontrolling.panel.element.KeySwitchElement keyed)
+                    keyed.renew();
+            }
             setDesign(stack, copy, registries);
             message(player, "blueprint_copied", copy.elementCount());
             return;

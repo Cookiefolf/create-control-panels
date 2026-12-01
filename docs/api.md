@@ -160,7 +160,7 @@ if (ConsoleApi.VERSION >= 2 && ConsoleApi.isCabinet(console)) {
 }
 ```
 
-These only read. `setSignal` still works behind shut or locked doors, as a computer does: a lock keeps hands out, not signals. A Key Switch ignores `setSignal`.
+These only read. `setSignal` still works behind shut or locked doors, as a computer does: a lock keeps hands out, not signals. A Key Switch takes `setSignal` only while its key is in it.
 
 ## Not in version 1
 
