@@ -118,7 +118,11 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
      */
     @Override
     public boolean dressesOnPlainClick(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
-        return !stack.isEmpty() && !dresses(stack, level, pos, hit) && acceptedMaterial(level, pos, stack, hit) != null;
+        if (stack.isEmpty() || dresses(stack, level, pos, hit) || acceptedMaterial(level, pos, stack, hit) == null)
+            return false;
+        // a shut cabinet that already has its block is opened by the click, like any other
+        return !(doorsClosed(level.getBlockState(pos)) && level.getBlockEntity(pos) instanceof PanelBlockEntity panel
+                && panel.material() != null);
     }
 
     @Override

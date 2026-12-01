@@ -250,8 +250,16 @@ public class CabinetGameTests {
             check(copycat.casing() == dev.mccastle91.createcontrolling.panel.ConsoleCasing.COPYCAT
                     && copycat.shape().equals(kind.shape()), "Copycat cabinet casing or shape: " + entry.getId());
             copycat.setMaterial(Blocks.OAK_PLANKS.defaultBlockState(), new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS));
+            // shut and already dressed, a click with a block opens it like any other click
+            BlockPos at = helper.absolutePos(pos);
+            BlockHitResult onDoor = new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false);
+            var stone = new net.minecraft.world.item.ItemStack(Blocks.STONE);
+            check(!entry.get().dressesOnPlainClick(stone, helper.getLevel(), at, onDoor),
+                    "A block click on a shut, dressed copycat cabinet would not open it: " + entry.getId());
             check(!open(helper, pos) && click(helper, pos, 8, 8, kind.doorLift()) && open(helper, pos),
                     "Copycat cabinet did not open: " + entry.getId());
+            check(entry.get().dressesOnPlainClick(stone, helper.getLevel(), at, onDoor),
+                    "An open copycat cabinet should answer a block click itself: " + entry.getId());
             check(copycat.material() != null && copycat.material().is(Blocks.OAK_PLANKS), "Copycat cabinet lost its block");
         }
         helper.succeed();

@@ -441,9 +441,16 @@ public final class ConsoleMesh {
         if (openLeaf != null && skin != null) {
             Corner[] corners = { a, b, c, d };
             skinAt = new Vec3[4];
+            // a thin side of the leaf lies end-on to the cabinet's front, where its texture would be
+            // a single line of the block's, taken right on the seam between two texels (it flickers
+            // like z-fighting): it takes the band of the block its thickness covers instead
+            double alongY = normal.dot(face.v()), alongLift = normal.dot(face.normal());
+            float outY = Math.abs(alongY) > 0.5 ? (float) Math.signum(alongY) : 0;
+            float outX = Math.abs(alongLift) > 0.5 ? (float) Math.signum(alongLift) * (openLeaf.hingeLeft() ? 1 : -1) : 0;
             for (int i = 0; i < 4; i++) {
                 float[] shut = openLeaf.shut(corners[i].x, corners[i].lift);
-                skinAt[i] = face.point(shut[0], corners[i].y, shut[1]);
+                float depth = openLeaf.doorLift() - shut[1];
+                skinAt[i] = face.point(shut[0] - outX * depth, corners[i].y - outY * depth, shut[1]);
             }
         }
         quad(sprite, normal,
