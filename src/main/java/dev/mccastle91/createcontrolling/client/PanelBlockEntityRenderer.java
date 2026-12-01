@@ -115,8 +115,7 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
             else if (element instanceof CoveredSwitchElement covered)
                 coveredSwitch(p, w, d, covered.lidTop(), covered.isGuardOpen(), covered.isOn(), color(covered));
             else if (element instanceof dev.mccastle91.createcontrolling.panel.element.KeySwitchElement keyed)
-                keySwitch(p, w, d, keyed.isOn(), keyed.keyIn(), keyed.keyColor() == null ? color(keyed)
-                        : 0xFF000000 | McCompat.dyeRgb(keyed.keyColor()));
+                keySwitch(p, w, d, keyed.isOn(), keyed.keyIn(), color(keyed));
             else if (element instanceof SwitchElement toggle)
                 toggle(p, w, d, toggle.isOn(), color(toggle));
             else if (element instanceof LatchingButtonElement latching)
@@ -192,8 +191,8 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
     /**
      * A key switch: an iron plate, a raised barrel in the trim metal, and its
      * key standing in it, blade down and bow up, in line with the console
-     * when off and turned a quarter when on. The bow takes the colour the key
-     * was dyed, or the part's colour for a plain key. With the key taken out
+     * when off and turned a quarter when on. The bow takes the part's colour, as
+     * the key itself does when it is taken out. With the key taken out
      * it shows an empty slot, turned as the switch was left.
      */
     private void keySwitch(ComponentPainter p, float w, float d, boolean on, boolean keyed, int color) {

@@ -515,6 +515,11 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     /** Items that act on the console itself rather than on a component. */
     private boolean useSpecialItem(ItemStack stack, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         boolean shut = doorsClosed(level.getBlockState(pos));
+        // a key aimed at the key switch it belongs to goes into the switch, not to a cabinet's lock
+        if (!shut && pick(level.getBlockState(pos), level, pos, player, hit)
+                .map(aimed -> aimed.element() instanceof dev.mccastle91.createcontrolling.panel.element.KeySwitchElement keyed
+                        && keyed.wants(stack, level.registryAccess())).orElse(false))
+            return false;
         if (useKey(stack, level, pos, player))
             return true;
         // a locked cabinet is not dressed, glazed or parted from its neighbours
@@ -787,6 +792,17 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         return CabinetGeometry.onFrame(cabinet, doors, CabinetGeometry.Joins.of(state), onFace.x, onFace.y, onFace.z);
     }
 
+    /** The part under the player's crosshair, if any. */
+    private static Optional<ConsolePicker.Pick> pick(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (!(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+            return Optional.empty();
+        Vec3 origin = Vec3.atLowerCornerOf(pos);
+        // on a physics vehicle the console is in a space of its own; the eye and the hit have to be in it
+        Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(level, pos, player).subtract(origin);
+        Vec3 direction = dev.mccastle91.createcontrolling.util.BlockSpace.point(level, pos, hitResult.getLocation()).subtract(origin).subtract(eye);
+        return ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction);
+    }
+
     private InteractionResult interact(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         boolean sneaking = player.isShiftKeyDown();
         // a shut cabinet does one thing: it opens
@@ -801,14 +817,7 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
                 refuseLocked(level, pos, player);
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        Optional<ConsolePicker.Pick> pick = Optional.empty();
-        if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
-            Vec3 origin = Vec3.atLowerCornerOf(pos);
-            // on a physics vehicle the console is in a space of its own; the eye and the hit have to be in it
-            Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(level, pos, player).subtract(origin);
-            Vec3 direction = dev.mccastle91.createcontrolling.util.BlockSpace.point(level, pos, hitResult.getLocation()).subtract(origin).subtract(eye);
-            pick = ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction);
-        }
+        Optional<ConsolePicker.Pick> pick = pick(state, level, pos, player, hitResult);
 
         // Edit mode: sneak-use opens the designer (client screen), unless the
         // crosshair is on a component that takes sneak-clicks (knobs, sliders, guarded switches)

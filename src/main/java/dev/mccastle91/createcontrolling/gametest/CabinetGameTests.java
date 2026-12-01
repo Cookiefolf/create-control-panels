@@ -536,7 +536,10 @@ public class CabinetGameTests {
                 "A new key switch did not turn");
         check(part.operate(0) && !part.isOn() && part.operate(15) && part.isOn(), "A computer did not set a key switch with its key in");
         // a sneak-click takes the key out, cut to the switch; the switch stays as it was left
+        part.setColor(net.minecraft.world.item.DyeColor.LIME);
         check(console.clickElement(part.id(), 0, 1, 1, true, player) && !part.keyIn() && part.isOn()
+                && dev.mccastle91.createcontrolling.item.KeyItem.color(player.getItemInHand(hand)) == net.minecraft.world.item.DyeColor.LIME
+                && part.wants(player.getItemInHand(hand), helper.getLevel().registryAccess())
                 && part.cut() != null && part.cut().equals(dev.mccastle91.createcontrolling.item.KeyItem.cut(player.getItemInHand(hand))),
                 "A sneak-click did not hand over the switch's key");
         check(part.paid().size() == 1 && part.paid().get(0).is(net.minecraft.world.item.Items.LEVER),
@@ -552,24 +555,25 @@ public class CabinetGameTests {
         check(!console.clickElement(part.id(), 0, 1, 1, false, player) && !part.keyIn(), "Another key went into the switch");
         player.setItemInHand(hand, new net.minecraft.world.item.ItemStack(keyItem));
         check(!console.clickElement(part.id(), 0, 1, 1, false, player) && !part.keyIn(), "A blank key went into the switch");
-        // a dyed copy in the off hand: the click takes it in, and does not turn the switch
+        check(!part.wants(other, helper.getLevel().registryAccess()), "A switch should not want another key");
+        // its key in the off hand: the click takes it in, and does not turn the switch
         player.setItemInHand(hand, empty);
-        dev.mccastle91.createcontrolling.item.KeyItem.setColor(key, net.minecraft.world.item.DyeColor.BLUE);
         player.setItemInHand(off, key);
         check(console.clickElement(part.id(), 0, 1, 1, false, player) && part.keyIn() && part.isOn()
-                && player.getItemInHand(off).isEmpty() && part.keyColor() == net.minecraft.world.item.DyeColor.BLUE,
+                && player.getItemInHand(off).isEmpty(),
                 "The switch did not take its key from the off hand");
         check(part.paid().size() == 2, "With its key in a key switch should give back a lever and a key");
         check(console.clickElement(part.id(), 0, 1, 1, false, player) && !part.isOn(), "The switch did not turn with its key back in");
-        // saved and loaded it is the same switch, and its key comes out as it went in
+        // saved and loaded it is the same switch, and its key comes out in the part's colour
         var copy = dev.mccastle91.createcontrolling.panel.PanelLayout.load(
                 console.getLayout().save(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
         check(copy.elementById(part.id()).orElse(null) instanceof dev.mccastle91.createcontrolling.panel.element.KeySwitchElement saved
-                && part.cut().equals(saved.cut()) && saved.keyIn() && saved.keyColor() == net.minecraft.world.item.DyeColor.BLUE,
+                && part.cut().equals(saved.cut()) && saved.keyIn(),
                 "The switch forgot its key");
+        part.setColor(net.minecraft.world.item.DyeColor.BLUE);
         check(console.clickElement(part.id(), 0, 1, 1, true, player)
                 && dev.mccastle91.createcontrolling.item.KeyItem.color(player.getItemInHand(hand)) == net.minecraft.world.item.DyeColor.BLUE,
-                "The key lost its colour in the switch");
+                "The key did not come out in the part's colour");
         // off a Key Ring in the hand
         var ring = new net.minecraft.world.item.ItemStack(CCContent.KEY_RING.get());
         dev.mccastle91.createcontrolling.item.KeyRingItem.setKeys(ring, java.util.List.of(other, player.getItemInHand(hand)),

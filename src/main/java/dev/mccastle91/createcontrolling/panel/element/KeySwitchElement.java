@@ -7,7 +7,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,6 +24,8 @@ import java.util.UUID;
  * cut to this switch, and then nothing turns it, whichever way it was left,
  * until that key (or a copy, crafted as any key is copied) is clicked back
  * in. The key is taken from a hand, or off a Key Ring in a hand or worn.
+ * The key comes out with its bow in the part's colour, the one the designer
+ * sets, and is drawn in the switch in that colour.
  *
  * A switch keeps its cut for life: to give it another key, remove it and
  * mount a new one. The blank key paid for it is given back with the part
@@ -35,15 +36,11 @@ public class KeySwitchElement extends SwitchElement {
 
     public static final String TAG_CUT = "Cut";
     public static final String TAG_KEY_IN = "KeyIn";
-    public static final String TAG_KEY_COLOR = "KeyColor";
 
     /** The cut of its key; null until the key is first taken out. */
     @Nullable
     private UUID cut;
     private boolean keyIn = true;
-    /** The dye on the bow of the key that is in it, if any. */
-    @Nullable
-    private DyeColor keyColor;
 
     public KeySwitchElement(PanelElementType<? extends KeySwitchElement> type) {
         super(type);
@@ -64,10 +61,13 @@ public class KeySwitchElement extends SwitchElement {
         return keyIn;
     }
 
-    /** The dye on the bow of the key in it, or null for plain brass (or no key). */
-    @Nullable
-    public DyeColor keyColor() {
-        return keyIn ? keyColor : null;
+    /**
+     * Whether a click with this stack would put the key back: the switch is
+     * without its key, and the stack is that key or a Key Ring carrying it.
+     */
+    public boolean wants(ItemStack stack, @Nullable HolderLookup.Provider registries) {
+        return !keyIn && cut != null
+                && (cut.equals(KeyItem.cut(stack)) || KeyRingItem.holds(stack, cut, registries));
     }
 
     /**
@@ -77,7 +77,6 @@ public class KeySwitchElement extends SwitchElement {
     public void renew() {
         cut = null;
         keyIn = true;
-        keyColor = null;
         setOn(false);
     }
 
@@ -108,7 +107,6 @@ public class KeySwitchElement extends SwitchElement {
             return false;
         }
         keyIn = true;
-        keyColor = KeyItem.color(key);
         // the key is the part's again: it comes back, blank, when the part is removed
         List<ItemStack> paid = new ArrayList<>(paid());
         paid.add(new ItemStack(CCContent.KEY.get()));
@@ -122,14 +120,12 @@ public class KeySwitchElement extends SwitchElement {
             cut = UUID.randomUUID();
         ItemStack key = new ItemStack(CCContent.KEY.get());
         KeyItem.setCut(key, cut);
-        if (keyColor != null)
-            KeyItem.setColor(key, keyColor);
+        KeyItem.setColor(key, color());
         if (actor.getMainHandItem().isEmpty())
             actor.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, key);
         else
             actor.getInventory().placeItemBackInInventory(key);
         keyIn = false;
-        keyColor = null;
         // the player has the key now: only the rest is given back with the part
         List<ItemStack> paid = new ArrayList<>();
         boolean taken = false;
@@ -196,8 +192,6 @@ public class KeySwitchElement extends SwitchElement {
         if (cut != null)
             tag.putUUID(TAG_CUT, cut);
         tag.putBoolean(TAG_KEY_IN, keyIn);
-        if (keyColor != null)
-            tag.putString(TAG_KEY_COLOR, keyColor.getName());
     }
 
     @Override
@@ -205,6 +199,5 @@ public class KeySwitchElement extends SwitchElement {
         super.loadOptions(tag, registries);
         cut = tag.hasUUID(TAG_CUT) ? tag.getUUID(TAG_CUT) : null;
         keyIn = !tag.contains(TAG_KEY_IN) || tag.getBoolean(TAG_KEY_IN);
-        keyColor = tag.contains(TAG_KEY_COLOR) ? DyeColor.byName(tag.getString(TAG_KEY_COLOR), null) : null;
     }
 }
