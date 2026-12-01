@@ -95,30 +95,32 @@ public class KeyItem extends Item {
     public static java.util.function.Function<Player, List<ItemStack>> worn = player -> List.of();
 
     /**
-     * Whether the player carries a key with this cut: in a hand or anywhere
-     * in the inventory, loose or on a Key Ring, or on a ring they wear.
+     * Whether the player has a key with this cut to hand: in the main hand or
+     * the off hand, loose or on a Key Ring, or on a ring they wear. A key
+     * put away in the inventory does not count (the author's rule).
      */
     public static boolean holds(Player player, @Nullable UUID cut) {
-        if (cut == null)
-            return false;
-        var registries = player.level().registryAccess();
-        var inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (cut.equals(cut(stack)) || KeyRingItem.holds(stack, cut, registries))
-                return true;
-        }
-        return wears(player, cut);
+        return cut != null && (fits(player.getMainHandItem(), cut, player) || ready(player, cut));
     }
 
-    /** Whether a key with this cut is on a Key Ring the player wears. */
-    public static boolean wears(Player player, @Nullable UUID cut) {
+    /**
+     * Whether a key with this cut is in the player's off hand or on a ring
+     * they wear: where a key works without being the thing clicked with.
+     */
+    public static boolean ready(Player player, @Nullable UUID cut) {
         if (cut == null)
             return false;
+        if (fits(player.getOffhandItem(), cut, player))
+            return true;
         for (ItemStack ring : worn.apply(player))
-            if (KeyRingItem.holds(ring, cut, player.level().registryAccess()))
+            if (fits(ring, cut, player))
                 return true;
         return false;
+    }
+
+    /** Whether the stack is a key with this cut, or a Key Ring with one on it. */
+    private static boolean fits(ItemStack stack, UUID cut, Player player) {
+        return cut.equals(cut(stack)) || KeyRingItem.holds(stack, cut, player.level().registryAccess());
     }
 
     @Override

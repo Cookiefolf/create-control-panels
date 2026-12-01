@@ -62,24 +62,25 @@ CUT = BLANK[:9] + [
 ]
 
 
-# an iron ring with two brass keys hanging from it
+# after the author's sketch: an iron ring at the top right, two brass keys threaded on it
+# by their bows and hanging down to the left
 RING = [
-    '................',
-    '.....OOOOOO.....',
-    '....OGGggggO....',
-    '...OGgOOOOgdO...',
-    '...OGO....OdO...',
-    '...OgO....OdO...',
-    '...OgO....OdO...',
-    '...OgdOOOOgdO...',
-    '....OdggdddO....',
-    '...omOOOOOOmo...',
-    '..olmo....omlo..',
-    '.olmoo....oomlo.',
-    '.omsmo....omsmo.',
-    '.oooso....osooo.',
-    '...oo......oo...',
-    '................',
+    '........OOOOOO..',
+    '.......OGGGGGGO.',
+    '......OGgOOOOgdO',
+    '......OGO....OdO',
+    '...oooOGO....OdO',
+    '..olmmogooo.OdO.',
+    '..omosoolmmoddO.',
+    '..omssoomosoOO..',
+    '..olmooomsso....',
+    '.olmo.olmoo.....',
+    '.olmoolmo.......',
+    'olmo.olmo.......',
+    'omsmoolmo.......',
+    '.oso.omsmo......',
+    '..o..oooso......',
+    '.......oo.......',
 ]
 
 

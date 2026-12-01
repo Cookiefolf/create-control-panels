@@ -592,10 +592,10 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         return false;
     }
 
-    /** Whether the player wears, on a Key Ring, the key of every locked cabinet joined into the one at {@code pos}. */
+    /** Whether the player has, in the off hand or on a worn Key Ring, the key of every locked cabinet joined into the one at {@code pos}. */
     public static boolean wearsKeys(Level level, BlockPos pos, Player player) {
         for (PanelBlockEntity cabinet : joinedConsoles(level, pos, MAX_DOOR_GROUP))
-            if (cabinet.locked() && !KeyItem.wears(player, cabinet.lockId()))
+            if (cabinet.locked() && !KeyItem.ready(player, cabinet.lockId()))
                 return false;
         return true;
     }
@@ -791,7 +791,8 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         boolean sneaking = player.isShiftKeyDown();
         // a shut cabinet does one thing: it opens
         if (doorsClosed(state)) {
-            // locked, it opens only to someone wearing its key (and stays locked: shut again, it is shut to the rest)
+            // locked, it opens only to someone with its key in the off hand or on a worn ring
+            // (and stays locked: shut again, it is shut to the rest)
             if (!lockedAt(level, pos))
                 setDoors(level, pos, true);
             else if (wearsKeys(level, pos, player))

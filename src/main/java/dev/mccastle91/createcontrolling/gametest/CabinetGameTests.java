@@ -63,6 +63,12 @@ public class CabinetGameTests {
 
     /** A click from above at a point of the cabinet's face ({@code lift} px over the plate), as a player's. */
     private static boolean click(GameTestHelper helper, BlockPos pos, double x, double y, double lift) {
+        return clickAs(helper, null, pos, x, y, lift);
+    }
+
+    /** The same click by a given player (with what they hold); null for a fresh one with empty hands. */
+    private static boolean clickAs(GameTestHelper helper, @org.jetbrains.annotations.Nullable net.minecraft.world.entity.player.Player who,
+                                   BlockPos pos, double x, double y, double lift) {
         BlockPos abs = helper.absolutePos(pos);
         BlockState state = helper.getLevel().getBlockState(abs);
         CabinetKind kind = PanelBlock.cabinetOf(state);
@@ -70,11 +76,11 @@ public class CabinetGameTests {
         Vec3 target = origin.add(PanelFaceGeometry.of(state, kind.shape()).point(x, y, lift));
         BlockHitResult hit = new BlockHitResult(target, Direction.UP, abs, false);
         //? if >=1.21 {
-        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var player = who != null ? who : helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         player.setPos(target.x, target.y + 1.5 - player.getEyeHeight(), target.z);
         return state.useWithoutItem(helper.getLevel(), player, hit).consumesAction();
         //?} else {
-        /*var player = helper.makeMockPlayer();
+        /*var player = who != null ? who : helper.makeMockPlayer();
         player.setPos(target.x, target.y + 1.5 - player.getEyeHeight(), target.z);
         return state.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND, hit).consumesAction();
         *///?}
@@ -356,8 +362,14 @@ public class CabinetGameTests {
         key = key.copy();
         player.getInventory().clearContent();
         float slow = cabinet.getBlockState().getDestroyProgress(player, level, abs);
-        player.getInventory().add(key.copy());
+        // put away in the inventory the key is no help; in a hand it is
+        player.getInventory().setItem(20, key.copy());
+        check(cabinet.getBlockState().getDestroyProgress(player, level, abs) == slow,
+                "A key put away in the inventory counted as held");
+        player.getInventory().clearContent();
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, key.copy());
         float fast = cabinet.getBlockState().getDestroyProgress(player, level, abs);
+        player.getInventory().clearContent();
         check(slow > 0 && fast > slow * 5, "Breaking a locked cabinet: " + fast + " with the key, " + slow + " without");
 
         // a copy from the crafting grid is as good as the key
@@ -437,7 +449,7 @@ public class CabinetGameTests {
         check(dev.mccastle91.createcontrolling.item.KeyRingItem.holds(ring, cut, level.registryAccess())
                 && dev.mccastle91.createcontrolling.item.KeyRingItem.count(ring, level.registryAccess()) == 1,
                 "The key put on the ring is not on the ring");
-        check(dev.mccastle91.createcontrolling.item.KeyItem.holds(player, cut), "A key on a carried ring should count as carried");
+        check(dev.mccastle91.createcontrolling.item.KeyItem.holds(player, cut), "A key on a ring in the hand should count as held");
         // the open ring stays in its hand
         int heldSlot = -1;
         for (int i = 0; i < menu.slots.size(); i++)
@@ -464,6 +476,19 @@ public class CabinetGameTests {
         dev.mccastle91.createcontrolling.item.KeyRingItem.setKeys(stranger, java.util.List.of(other), level.registryAccess());
         block.useKey(stranger, level, abs, player);
         check(cabinet.locked(), "A ring without the key unlocked the cabinet");
+
+        // in the off hand the ring opens the locked cabinet to a plain click, and leaves it locked
+        player.setItemInHand(hand, net.minecraft.world.item.ItemStack.EMPTY);
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, ring);
+        check(clickAs(helper, player, POS, 8, 7.5, CabinetKind.SURFACE.doorLift()) && open(helper, POS) && cabinet.locked(),
+                "A ring in the off hand did not open the cabinet its key fits");
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+        PanelBlock.setDoors(level, abs, false);
+        // put away in the inventory it opens nothing
+        player.getInventory().setItem(20, ring);
+        clickAs(helper, player, POS, 8, 7.5, CabinetKind.SURFACE.doorLift());
+        check(!open(helper, POS), "A ring put away in the inventory opened a locked cabinet");
+        player.getInventory().clearContent();
 
         // worn (as in a Curios slot), the ring opens a locked cabinet to a plain click and leaves it locked
         player.setItemInHand(hand, net.minecraft.world.item.ItemStack.EMPTY);
