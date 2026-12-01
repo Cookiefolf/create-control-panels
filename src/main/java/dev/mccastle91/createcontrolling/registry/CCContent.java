@@ -145,6 +145,11 @@ public final class CCContent {
                     () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(
                             dev.mccastle91.createcontrolling.item.KeyCopyRecipe::new));
 
+    public static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<dev.mccastle91.createcontrolling.item.KeyDyeRecipe>> KEY_DYE =
+            REGISTRATE.simple("key_dye", net.minecraft.core.registries.Registries.RECIPE_SERIALIZER,
+                    () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(
+                            dev.mccastle91.createcontrolling.item.KeyDyeRecipe::new));
+
     public static final BlockEntityEntry<CreatePanelBlockEntity> CONTROL_PANEL_ENTITY = REGISTRATE
             .blockEntity("control_panel", CreatePanelBlockEntity::new)
             .validBlocks(CONTROL_PANEL, COPYCAT_CONTROL_PANEL, SURFACE_CABINET, EMBEDDED_CABINET,

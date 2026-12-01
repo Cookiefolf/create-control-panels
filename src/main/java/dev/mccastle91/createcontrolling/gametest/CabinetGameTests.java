@@ -80,6 +80,33 @@ public class CabinetGameTests {
         *///?}
     }
 
+    /** What the crafting grid makes of two stacks side by side; empty if no recipe takes them. */
+    private static net.minecraft.world.item.ItemStack craft(net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.item.ItemStack first, net.minecraft.world.item.ItemStack second) {
+        //? if >=1.21 {
+        var input = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, java.util.List.of(first, second));
+        return level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
+                .map(recipe -> recipe.value().assemble(input, level.registryAccess())).orElse(net.minecraft.world.item.ItemStack.EMPTY);
+        //?} else {
+        /*var input = new net.minecraft.world.inventory.TransientCraftingContainer(
+                new net.minecraft.world.inventory.AbstractContainerMenu(null, -1) {
+                    @Override
+                    public net.minecraft.world.item.ItemStack quickMoveStack(net.minecraft.world.entity.player.Player who, int slot) {
+                        return net.minecraft.world.item.ItemStack.EMPTY;
+                    }
+
+                    @Override
+                    public boolean stillValid(net.minecraft.world.entity.player.Player who) {
+                        return true;
+                    }
+                }, 2, 1);
+        input.setItem(0, first);
+        input.setItem(1, second);
+        return level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
+                .map(recipe -> recipe.assemble(input, level.registryAccess())).orElse(net.minecraft.world.item.ItemStack.EMPTY);
+        *///?}
+    }
+
     private static boolean open(GameTestHelper helper, BlockPos pos) {
         return helper.getBlockState(pos).getValue(PanelBlock.OPEN);
     }
@@ -327,31 +354,22 @@ public class CabinetGameTests {
         check(slow > 0 && fast > slow * 5, "Breaking a locked cabinet: " + fast + " with the key, " + slow + " without");
 
         // a copy from the crafting grid is as good as the key
-        var grid = java.util.List.of(key.copy(), new net.minecraft.world.item.ItemStack(keyItem));
-        //? if >=1.21 {
-        var input = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, grid);
-        var copy = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
-                .map(recipe -> recipe.value().assemble(input, level.registryAccess())).orElse(net.minecraft.world.item.ItemStack.EMPTY);
-        //?} else {
-        /*var input = new net.minecraft.world.inventory.TransientCraftingContainer(
-                new net.minecraft.world.inventory.AbstractContainerMenu(null, -1) {
-                    @Override
-                    public net.minecraft.world.item.ItemStack quickMoveStack(net.minecraft.world.entity.player.Player who, int slot) {
-                        return net.minecraft.world.item.ItemStack.EMPTY;
-                    }
-
-                    @Override
-                    public boolean stillValid(net.minecraft.world.entity.player.Player who) {
-                        return true;
-                    }
-                }, 2, 1);
-        input.setItem(0, grid.get(0));
-        input.setItem(1, grid.get(1));
-        var copy = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
-                .map(recipe -> recipe.assemble(input, level.registryAccess())).orElse(net.minecraft.world.item.ItemStack.EMPTY);
-        *///?}
+        var copy = craft(level, key.copy(), new net.minecraft.world.item.ItemStack(keyItem));
         check(copy.getCount() == 1 && cut.equals(dev.mccastle91.createcontrolling.item.KeyItem.cut(copy)),
                 "Crafting a key with a blank gave " + copy);
+
+        // a dye colours a key's bow and a copy keeps the colour; water cleans it; neither touches the cut
+        var red = craft(level, copy.copy(), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RED_DYE));
+        check(dev.mccastle91.createcontrolling.item.KeyItem.color(red) == net.minecraft.world.item.DyeColor.RED
+                && cut.equals(dev.mccastle91.createcontrolling.item.KeyItem.cut(red)), "Dyeing a key gave " + red);
+        var redCopy = craft(level, red.copy(), new net.minecraft.world.item.ItemStack(keyItem));
+        check(dev.mccastle91.createcontrolling.item.KeyItem.color(redCopy) == net.minecraft.world.item.DyeColor.RED,
+                "A copy of a red key is not red");
+        var washed = craft(level, red.copy(), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+        check(!washed.isEmpty() && dev.mccastle91.createcontrolling.item.KeyItem.color(washed) == null
+                && cut.equals(dev.mccastle91.createcontrolling.item.KeyItem.cut(washed)), "Washing a key gave " + washed);
+        check(craft(level, washed.copy(), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET)).isEmpty(),
+                "A plain key should not be washed");
 
         // the copy unlocks (and opens); a second cabinet takes a lock for the same key
         check(block.useKey(copy, level, abs, player) && !cabinet.locked() && open(helper, POS), "The copy did not unlock");

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "create_controlling:item/key",
+    "layer1": "create_controlling:item/key_bow"
+  }
+}

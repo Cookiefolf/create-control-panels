@@ -9,6 +9,19 @@
         "create_controlling:cut": 1
       },
       "model": "create_controlling:item/key_cut"
+    },
+    {
+      "predicate": {
+        "create_controlling:dyed": 1
+      },
+      "model": "create_controlling:item/key_dyed"
+    },
+    {
+      "predicate": {
+        "create_controlling:cut": 1,
+        "create_controlling:dyed": 1
+      },
+      "model": "create_controlling:item/key_cut_dyed"
     }
   ]
 }

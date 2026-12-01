@@ -13,8 +13,6 @@ import net.minecraft.world.item.crafting.CraftingInput;
 /*import net.minecraft.world.inventory.CraftingContainer;
 *///?}
 
-import java.util.UUID;
-
 /**
  * Copies a key, as a written book is copied: one cut key with any number of
  * blanks gives that many keys with its cut, and the cut key stays.
@@ -55,10 +53,9 @@ public class KeyCopyRecipe extends CustomRecipe {
     private static ItemStack copies(Object[] read) {
         if (read == null)
             return ItemStack.EMPTY;
-        ItemStack result = new ItemStack(CCContent.KEY.get(), (Integer) read[1]);
-        UUID cut = KeyItem.cut((ItemStack) read[0]);
-        if (cut != null)
-            KeyItem.setCut(result, cut);
+        // a copy is the key over again, the colour of its bow included
+        ItemStack result = ((ItemStack) read[0]).copy();
+        result.setCount((Integer) read[1]);
         return result;
     }
 

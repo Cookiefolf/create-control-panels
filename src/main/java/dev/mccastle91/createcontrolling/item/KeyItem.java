@@ -25,6 +25,8 @@ import java.util.UUID;
 public class KeyItem extends Item {
 
     public static final String TAG_CUT = "Cut";
+    /** The dye its bow is painted with, by name; only looks (see {@link KeyDyeRecipe}). */
+    public static final String TAG_COLOR = "Color";
 
     public KeyItem(Properties properties) {
         super(properties.stacksTo(16));
@@ -45,6 +47,40 @@ public class KeyItem extends Item {
             data = new CompoundTag();
         data.putUUID(TAG_CUT, cut);
         McCompat.setCustomData(stack, data);
+    }
+
+    /** The dye on the key's bow, or null for plain brass. */
+    @Nullable
+    public static net.minecraft.world.item.DyeColor color(ItemStack stack) {
+        if (!(stack.getItem() instanceof KeyItem))
+            return null;
+        CompoundTag data = McCompat.getCustomData(stack);
+        return data != null && data.contains(TAG_COLOR)
+                ? net.minecraft.world.item.DyeColor.byName(data.getString(TAG_COLOR), null) : null;
+    }
+
+    /** Paints the bow, or (null) cleans it; a cleaned blank is again like any new key, and stacks with them. */
+    public static void setColor(ItemStack stack, @Nullable net.minecraft.world.item.DyeColor color) {
+        if (color != null) {
+            CompoundTag data = McCompat.getCustomData(stack);
+            if (data == null)
+                data = new CompoundTag();
+            data.putString(TAG_COLOR, color.getName());
+            McCompat.setCustomData(stack, data);
+            return;
+        }
+        //? if >=1.21 {
+        CompoundTag data = McCompat.getCustomData(stack);
+        if (data == null)
+            return;
+        data.remove(TAG_COLOR);
+        if (data.isEmpty())
+            stack.remove(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        else
+            McCompat.setCustomData(stack, data);
+        //?} else {
+        /*stack.removeTagKey(TAG_COLOR);
+        *///?}
     }
 
     /** Four characters to tell cut keys apart by: the same on every copy of a key. */

@@ -614,8 +614,9 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
                 if (stack.getCount() == 1) {
                     KeyItem.setCut(stack, cut);
                 } else {
+                    ItemStack key = stack.copy();
+                    key.setCount(1);
                     stack.shrink(1);
-                    ItemStack key = new ItemStack(stack.getItem());
                     KeyItem.setCut(key, cut);
                     player.getInventory().placeItemBackInInventory(key);
                 }

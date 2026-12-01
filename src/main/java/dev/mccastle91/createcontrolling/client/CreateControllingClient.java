@@ -67,6 +67,7 @@ public final class CreateControllingClient {
         modEventBus.addListener(CreateControllingClient::registerRenderers);
         modEventBus.addListener(CreateControllingClient::swapConsoleModels);
         modEventBus.addListener(CreateControllingClient::registerBlockColors);
+        modEventBus.addListener(CreateControllingClient::registerItemColors);
         modEventBus.addListener(CreateControllingClient::registerReloadListeners);
         //? if neoforge {
         NeoForge.EVENT_BUS.addListener(CreateControllingClient::onMouseScroll);
@@ -97,6 +98,10 @@ public final class CreateControllingClient {
                 CCContent.KEY.get(),
                 McCompat.id(dev.mccastle91.createcontrolling.CreateControlling.MOD_ID, "cut"),
                 (stack, level, entity, seed) -> dev.mccastle91.createcontrolling.item.KeyItem.cut(stack) != null ? 1f : 0f));
+        event.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(
+                CCContent.KEY.get(),
+                McCompat.id(dev.mccastle91.createcontrolling.CreateControlling.MOD_ID, "dyed"),
+                (stack, level, entity, seed) -> dev.mccastle91.createcontrolling.item.KeyItem.color(stack) != null ? 1f : 0f));
     }
 
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -143,6 +148,14 @@ public final class CreateControllingClient {
     }
 
     /** A copycat console is tinted as the block it copies is (grass, leaves, water). */
+    /** A dyed key's bow is a second layer of its icon, tinted with the dye. */
+    private static void registerItemColors(RegisterColorHandlersEvent.Item event) {
+        event.register((stack, layer) -> {
+            net.minecraft.world.item.DyeColor dye = dev.mccastle91.createcontrolling.item.KeyItem.color(stack);
+            return layer == 1 && dye != null ? McCompat.dyeRgb(dye) : -1;
+        }, CCContent.KEY.get());
+    }
+
     private static void registerBlockColors(RegisterColorHandlersEvent.Block event) {
         event.register((state, level, pos, tintIndex) -> {
             if (level != null && pos != null && level.getBlockEntity(pos) instanceof PanelBlockEntity panel
