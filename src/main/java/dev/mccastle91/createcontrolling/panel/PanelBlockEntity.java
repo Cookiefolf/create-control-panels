@@ -573,8 +573,15 @@ public class PanelBlockEntity extends BlockEntity {
 
     /** As above, on one of the element's click zones (see {@link PanelElement#pickBoxes}). */
     public boolean clickElement(UUID elementId, int zone, float localX, float localY, boolean sneaking) {
+        return clickElement(elementId, zone, localX, localY, sneaking, null);
+    }
+
+    /** As above, by a player: a key switch turns only for one with its key. */
+    public boolean clickElement(UUID elementId, int zone, float localX, float localY, boolean sneaking,
+                                @org.jetbrains.annotations.Nullable Player actor) {
         PanelElement element = layout.elementById(elementId).orElse(null);
-        if (doorsClosed() || element == null || !element.takesClicks() || !element.click(zone, localX, localY, sneaking))
+        if (doorsClosed() || element == null || !element.takesClicks()
+                || !element.click(zone, localX, localY, sneaking, actor))
             return false;
         onElementStateChanged(element);
         return true;

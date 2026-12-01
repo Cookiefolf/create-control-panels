@@ -77,6 +77,7 @@ public final class ComponentCosts {
         cost(PanelElements.LARGE_BUTTON, "#minecraft:wooden_pressure_plates", 1, "minecraft:glowstone_dust", 1);
         cost(PanelElements.TOGGLE_SWITCH, "minecraft:lever", 1);
         cost(PanelElements.COVERED_SWITCH, "minecraft:lever", 1, "create:iron_sheet", 1);
+        cost(PanelElements.KEY_SWITCH, "minecraft:lever", 1, "create:brass_sheet", 1);
         cost(PanelElements.KNOB, "create:analog_lever", 1);
         cost(PanelElements.SLIDER_H, "create:analog_lever", 1);
         cost(PanelElements.SLIDER_V, "create:analog_lever", 1);

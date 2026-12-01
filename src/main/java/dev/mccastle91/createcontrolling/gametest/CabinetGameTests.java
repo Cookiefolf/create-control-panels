@@ -505,6 +505,55 @@ public class CabinetGameTests {
         helper.succeed();
     }
 
+    /** The key switch: an ordinary console's one lockable part. */
+    @GameTest(template = EMPTY)
+    public void aKeySwitchTurnsOnlyForItsKey(GameTestHelper helper) {
+        for (int x = 0; x < 5; x++)
+            for (int z = 0; z < 5; z++)
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE.defaultBlockState());
+        helper.setBlock(POS, CCContent.CONTROL_PANEL.getDefaultState()
+                .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR));
+        PanelBlockEntity console = (PanelBlockEntity) helper.getBlockEntity(POS);
+        var part = PanelElements.KEY_SWITCH.create();
+        part.setPos(7, 7);
+        console.getLayout().addElement(part);
+        console.markLayoutChanged();
+        //? if >=1.21 {
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        //?} else {
+        /*var player = helper.makeMockPlayer();
+        *///?}
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+
+        // no key yet: an empty hand does nothing, and nobody is no hand at all
+        check(!console.clickElement(part.id(), 0, 1, 1, false, player) && !console.clickElement(part.id(), 1, 1, false)
+                && part.cut() == null && !part.isOn(), "A key switch without a key was worked");
+        // the first key clicked on it becomes its key (a blank is cut), and does not turn it yet
+        var key = new net.minecraft.world.item.ItemStack(CCContent.KEY.get());
+        player.setItemInHand(hand, key);
+        check(console.clickElement(part.id(), 0, 1, 1, false, player) && part.cut() != null && !part.isOn()
+                && part.cut().equals(dev.mccastle91.createcontrolling.item.KeyItem.cut(key)), "The switch did not take the key");
+        // with the key it turns; without, or with another, it stays
+        check(console.clickElement(part.id(), 0, 1, 1, false, player) && part.isOn(), "The key did not turn its switch");
+        player.setItemInHand(hand, net.minecraft.world.item.ItemStack.EMPTY);
+        check(!console.clickElement(part.id(), 0, 1, 1, false, player) && part.isOn(), "The switch turned without its key");
+        var other = new net.minecraft.world.item.ItemStack(CCContent.KEY.get());
+        dev.mccastle91.createcontrolling.item.KeyItem.setCut(other, java.util.UUID.randomUUID());
+        player.setItemInHand(hand, other);
+        check(!console.clickElement(part.id(), 0, 1, 1, false, player) && part.isOn(), "Another key turned the switch");
+        // nothing but a hand operates it (a computer goes through operate)
+        check(!part.operate(0) && part.isOn(), "The switch was operated without a hand");
+        // in the off hand the key works too, and the switch remembers its key through a save
+        player.setItemInHand(hand, net.minecraft.world.item.ItemStack.EMPTY);
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, key);
+        check(console.clickElement(part.id(), 0, 1, 1, false, player) && !part.isOn(), "The key in the off hand did not turn the switch");
+        var copy = dev.mccastle91.createcontrolling.panel.PanelLayout.load(
+                console.getLayout().save(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
+        check(copy.elementById(part.id()).orElse(null) instanceof dev.mccastle91.createcontrolling.panel.element.KeySwitchElement saved
+                && part.cut().equals(saved.cut()), "The switch forgot its key");
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY)
     public void joinedCabinetsOpenTogetherAndTheEmbeddedOneIsAWholeBlock(GameTestHelper helper) {
         // two single doors hinged on their outer sides: one wide pair

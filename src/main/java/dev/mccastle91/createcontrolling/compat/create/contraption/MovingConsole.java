@@ -165,7 +165,7 @@ public final class MovingConsole implements ConsoleHost {
             return;
         }
         boolean worked = moving.console.clickElement(elementId, zone,
-                Math.max(0, Math.min(element.width(), localX)), Math.max(0, Math.min(element.depth(), localY)), sneaking);
+                Math.max(0, Math.min(element.width(), localX)), Math.max(0, Math.min(element.depth(), localY)), sneaking, player);
         if (worked && element instanceof FloorButtonElement button)
             RidingParts.callFloor(moving.context, button.floor());
     }

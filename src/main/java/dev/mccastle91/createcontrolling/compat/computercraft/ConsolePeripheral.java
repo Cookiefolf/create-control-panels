@@ -178,6 +178,18 @@ public final class ConsolePeripheral implements IPeripheral {
         return result;
     }
 
+    /** {@code isOpen([console])}: whether a cabinet's doors are open; always true for a console without doors. */
+    @LuaFunction(mainThread = true)
+    public final boolean isOpen(IArguments args) throws LuaException {
+        return !target(args, 0).doorsClosed();
+    }
+
+    /** {@code isLocked([console])}: whether a cabinet is locked; always false for a console without doors. */
+    @LuaFunction(mainThread = true)
+    public final boolean isLocked(IArguments args) throws LuaException {
+        return target(args, 0).locked();
+    }
+
     /** {@code getValue(index[, console])}: the strength (0-15) a control is sending, or a lamp or meter shows. */
     @LuaFunction(mainThread = true)
     public final int getValue(IArguments args) throws LuaException {

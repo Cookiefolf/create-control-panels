@@ -49,6 +49,25 @@ public class KeyItem extends Item {
         McCompat.setCustomData(stack, data);
     }
 
+    /**
+     * Cuts one blank key of the stack to a new cut, which is returned. A lone
+     * key is cut where it is; from a stack one is taken, cut, and handed back
+     * to the player.
+     */
+    public static UUID cutBlank(ItemStack blanks, Player player) {
+        UUID cut = UUID.randomUUID();
+        if (blanks.getCount() == 1) {
+            setCut(blanks, cut);
+        } else {
+            ItemStack key = blanks.copy();
+            key.setCount(1);
+            blanks.shrink(1);
+            setCut(key, cut);
+            player.getInventory().placeItemBackInInventory(key);
+        }
+        return cut;
+    }
+
     /** The dye on the key's bow, or null for plain brass. */
     @Nullable
     public static net.minecraft.world.item.DyeColor color(ItemStack stack) {

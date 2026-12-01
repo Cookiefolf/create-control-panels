@@ -233,6 +233,15 @@ public abstract class PanelElement {
         return click(localX, localY, sneaking);
     }
 
+    /**
+     * As above, with whoever clicked, for parts that care who it is (a key
+     * switch asks for its key); null when no player did.
+     */
+    public boolean click(int zone, float localX, float localY, boolean sneaking,
+                         @org.jetbrains.annotations.Nullable net.minecraft.world.entity.player.Player actor) {
+        return click(zone, localX, localY, sneaking);
+    }
+
     /** Scroll adjustment (sneak + mouse wheel). Returns true if state changed. */
     public boolean scroll(int delta) {
         return false;

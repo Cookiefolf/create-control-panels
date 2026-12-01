@@ -828,7 +828,7 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         // Play mode: the component under the crosshair acts, server-side
         if (!level.isClientSide) {
             ConsolePicker.Pick hit = pick.get();
-            panel.clickElement(hit.element().id(), hit.zone(), hit.localX(), hit.localY(), sneaking);
+            panel.clickElement(hit.element().id(), hit.zone(), hit.localX(), hit.localY(), sneaking, player);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

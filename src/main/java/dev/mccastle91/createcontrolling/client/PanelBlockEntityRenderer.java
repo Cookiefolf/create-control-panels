@@ -114,6 +114,8 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
                 label(p, font, label);
             else if (element instanceof CoveredSwitchElement covered)
                 coveredSwitch(p, w, d, covered.lidTop(), covered.isGuardOpen(), covered.isOn(), color(covered));
+            else if (element instanceof dev.mccastle91.createcontrolling.panel.element.KeySwitchElement keyed)
+                keySwitch(p, w, d, keyed.isOn(), keyed.cut() != null, color(keyed));
             else if (element instanceof SwitchElement toggle)
                 toggle(p, w, d, toggle.isOn(), color(toggle));
             else if (element instanceof LatchingButtonElement latching)
@@ -184,6 +186,27 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
     private void toggle(ComponentPainter p, float w, float d, boolean on, int color) {
         toggleBase(p, w, d);
         lever(p, w / 2, d / 2, 0.5f, on, LEVER_LENGTH, color);
+    }
+
+    /**
+     * A key switch: an iron plate, a raised barrel in the trim metal, and its
+     * key standing in it, blade down and bow up, in line with the console
+     * when off and turned a quarter when on. The bow takes the part's colour.
+     * A switch that has no key yet shows an empty slot.
+     */
+    private void keySwitch(ComponentPainter p, float w, float d, boolean on, boolean keyed, int color) {
+        p.box(0, 0, 0, w, d, 0.25f, iron, 0xFFFFFFFF, light);
+        p.box(0.3f, 0.3f, 0.25f, w - 0.3f, d - 0.3f, 0.75f, brass, 0xFFFFFFFF, light);
+        p.push();
+        p.translate(w / 2, d / 2, 0.75f);
+        p.rotateZ(on ? 90 : 0);
+        if (keyed) {
+            p.box(-0.12f, -0.3f, 0, 0.12f, 0.3f, 0.55f, brass, 0xFFFFFFFF, light);
+            p.box(-0.15f, -0.6f, 0.55f, 0.15f, 0.6f, 1.5f, component, color, light);
+        } else {
+            p.box(-0.1f, -0.4f, 0, 0.1f, 0.4f, 0.03f, iron, 0xFF202020, light);
+        }
+        p.pop();
     }
 
     /** The toggle switch's iron plate and brass pivot block; the lever pivots 0.5 px off the face. */
