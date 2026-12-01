@@ -98,11 +98,27 @@ public class CopycatConsoleBlock extends WrenchablePanelBlock {
         return AllBlocks.COPYCAT_STEP.get().getAcceptedBlockState(level, pos, stack, hit.getDirection());
     }
 
-    /** A copycat is dressed by the blocks Create's copycats accept, and by its own casing, the Copycat Panel. */
+    /**
+     * On a sneak-click a copycat takes a dye, as a cabinet a glass pane, and
+     * its own casing, the Copycat Panel, at an edge. Create's casings are
+     * blocks to it.
+     */
     @Override
     public boolean dresses(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
-        return super.dresses(stack, level, pos, hit) || stack.is(AllBlocks.COPYCAT_PANEL.get().asItem())
-                || acceptedMaterial(level, pos, stack, hit) != null;
+        if (stack.isEmpty())
+            return false;
+        if (stack.is(net.minecraft.world.item.Items.GLASS_PANE))
+            return cabinet() != null;
+        return net.minecraft.world.item.DyeColor.getColor(stack) != null || stack.is(AllBlocks.COPYCAT_PANEL.get().asItem());
+    }
+
+    /**
+     * A plain click, as on Create's copycats: a block it can copy is applied,
+     * or turned. A sneaking click with a block places the block.
+     */
+    @Override
+    public boolean dressesOnPlainClick(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
+        return !stack.isEmpty() && !dresses(stack, level, pos, hit) && acceptedMaterial(level, pos, stack, hit) != null;
     }
 
     @Override

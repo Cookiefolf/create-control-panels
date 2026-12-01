@@ -82,6 +82,11 @@ public final class AnalogDrag {
         Aim aim = aimedAnalog(mc);
         if (aim == null)
             return;
+        // a block held up to a copycat console is applied to it
+        if (mc.hitResult instanceof BlockHitResult hit
+                && mc.level.getBlockState(aim.pos()).getBlock() instanceof PanelBlock console
+                && console.dressesOnPlainClick(mc.player.getMainHandItem(), mc.level, aim.pos(), hit))
+            return;
         event.setCanceled(true);
         event.setSwingHand(false);
         mc.setScreen(new AnalogDragScreen(aim.pos(), aim.element(), CCConfig.analogPopup));
@@ -99,7 +104,7 @@ public final class AnalogDrag {
             return false;
         if (stack.getItem() instanceof PanelBlueprintItem)
             return true;
-        // dyes, casings and blocks only dress a console on a sneak-click, which never reaches here
+        // dyes and casings only dress a console on a sneak-click, which never reaches here
         return TOOLS.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 }

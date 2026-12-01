@@ -504,8 +504,9 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     private boolean useSpecialItem(ItemStack stack, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         boolean shut = doorsClosed(level.getBlockState(pos));
         // dressing the console takes a sneak-click, so that a dye or a casing in the hand
-        // while working the parts changes nothing by accident (see dresses)
-        if (player.isShiftKeyDown() && dresses(stack, level, pos, hit)) {
+        // while working the parts changes nothing by accident (see dresses); a copycat's
+        // block stays on a plain click (see dressesOnPlainClick)
+        if ((player.isShiftKeyDown() && dresses(stack, level, pos, hit)) || dressesOnPlainClick(stack, level, pos, hit)) {
             if (stack.is(net.minecraft.world.item.Items.GLASS_PANE)) {
                 if (!level.isClientSide)
                     toggleWindow(level, pos, player, stack);
@@ -541,6 +542,15 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
             return cabinet() != null;
         return net.minecraft.world.item.DyeColor.getColor(stack) != null
                 || ConsoleCasing.byItemId(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()) != null;
+    }
+
+    /**
+     * Whether a plain click with this item acts on the console itself rather
+     * than on the part under it. Nothing does on an ordinary console; a
+     * copycat console takes its block this way.
+     */
+    public boolean dressesOnPlainClick(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
+        return false;
     }
 
     /**

@@ -621,11 +621,8 @@ public class PanelLinkGameTests {
         /*var player = helper.makeMockPlayer();
         *///?}
 
-        // dressing takes a sneak-click: a plain click with a block in hand changes nothing
+        // a copycat takes its block on a plain click, as Create's copycats do
         click(helper, player, PANEL_POS, new ItemStack(Items.OAK_LOG, 2), false);
-        if (panel.material() != null)
-            throw new GameTestAssertException("A plain click applied a block");
-        use(helper, player, PANEL_POS, player.getMainHandItem());
         BlockState log = panel.material();
         if (log == null || !log.is(Blocks.OAK_LOG) || !panel.materialItem().is(Items.OAK_LOG))
             throw new GameTestAssertException("Copycat console did not take the log: " + log);
