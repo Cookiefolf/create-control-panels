@@ -230,6 +230,18 @@ public final class ContraptionConsoles {
         // the wrench is Create's on a contraption (it relocates trains)
         if (BuiltInRegistries.ITEM.getKey(player.getItemInHand(hand).getItem()).toString().equals("create:wrench"))
             return false;
+        // a riding cabinet's doors: shut, any click opens them (the server says whether it may)
+        StructureBlockInfo block = contraption.getBlocks().get(localPos);
+        boolean cabinet = block != null && block.state().hasProperty(PanelBlock.OPEN);
+        net.minecraft.world.item.Item inHand = player.getMainHandItem().getItem();
+        boolean key = inHand instanceof dev.mccastle91.createcontrolling.item.KeyItem
+                || inHand instanceof dev.mccastle91.createcontrolling.item.KeyRingItem;
+        // (a key in the hand works the lock, wherever on the cabinet it is clicked)
+        if (cabinet && (key || !block.state().getValue(PanelBlock.OPEN))) {
+            CCNetwork.sendToServer(new ContraptionClickPayload(entity.getId(), localPos,
+                    dev.mccastle91.createcontrolling.compat.create.contraption.MovingConsole.DOORS, 0, 0, 0, false));
+            return true;
+        }
         Couple<Vec3> ray = ContraptionHandlerClient.getRayInputs(player);
         Aim aim = aim();
         if (aim == null && contraption.getBlockEntityClientSide(localPos) instanceof PanelBlockEntity panel) {
@@ -237,6 +249,12 @@ public final class ContraptionConsoles {
             Vec3 from = entity.toLocalVector(ray.getFirst(), 1);
             aim = pick(panel, localPos, from, entity.toLocalVector(ray.getSecond(), 1))
                     .map(pick -> new Aim(entity, localPos, panel, pick)).orElse(null);
+        }
+        if (aim == null && cabinet) {
+            // open, and no part under the crosshair: the click shuts the doors
+            CCNetwork.sendToServer(new ContraptionClickPayload(entity.getId(), localPos,
+                    dev.mccastle91.createcontrolling.compat.create.contraption.MovingConsole.DOORS, 0, 0, 0, false));
+            return true;
         }
         if (aim == null) {
             passOn(entity, localPos, hand, player, ray);
@@ -354,6 +372,16 @@ public final class ContraptionConsoles {
         StructureBlockInfo info = contraption.getBlocks().get(localPos);
         if (info == null || !(info.state().getBlock() instanceof PanelBlock))
             return;
+        // a cabinet's doors: the state is kept in step here too, whichever of the two packets comes first
+        String doors = dev.mccastle91.createcontrolling.compat.create.contraption.MovingConsole.TAG_DOORS_OPEN;
+        if (payload.tag().contains(doors) && info.state().hasProperty(PanelBlock.OPEN)
+                && info.state().getValue(PanelBlock.OPEN) != payload.tag().getBoolean(doors)) {
+            info = new StructureBlockInfo(info.pos(), info.state().setValue(PanelBlock.OPEN, payload.tag().getBoolean(doors)), info.nbt());
+            contraption.getBlocks().put(localPos, info);
+        }
+        if (contraption.getBlockEntityClientSide(localPos) instanceof PanelBlockEntity shown
+                && shown.getBlockState() != info.state() && shown.getBlockState().is(info.state().getBlock()))
+            shown.setBlockState(info.state());
         CompoundTag data = info.nbt();
         if (data == null) {
             contraption.getBlocks().put(localPos, new StructureBlockInfo(info.pos(), info.state(), payload.tag().copy()));

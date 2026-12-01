@@ -197,12 +197,6 @@ public final class CCContent {
             DisplayTarget.BY_BLOCK.register(console, CONSOLE_DISPLAY_TARGET.get());
         // ...and something that keeps working, and can be clicked, on a contraption
         ConsoleMovement movement = new ConsoleMovement();
-        // a locked cabinet is not carried off: to Create it is as immovable as bedrock until unlocked
-        com.simibubi.create.api.contraption.BlockMovementChecks.registerMovementAllowedCheck((state, level, pos) ->
-                state.getBlock() instanceof dev.mccastle91.createcontrolling.panel.PanelBlock
-                        && dev.mccastle91.createcontrolling.panel.PanelBlock.lockedAt(level, pos)
-                        ? com.simibubi.create.api.contraption.BlockMovementChecks.CheckResult.FAIL
-                        : com.simibubi.create.api.contraption.BlockMovementChecks.CheckResult.PASS);
         ConsoleMovingInteraction interaction = new ConsoleMovingInteraction();
         for (net.minecraft.world.level.block.Block console : consoles()) {
             MovementBehaviour.REGISTRY.register(console, movement);

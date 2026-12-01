@@ -42,6 +42,12 @@ import java.util.function.Consumer;
  */
 public final class MovingConsole implements ConsoleHost {
 
+    /** In place of a part's id in a click: the click is on a cabinet's doors (to open or shut them). */
+    public static final UUID DOORS = new UUID(0L, 0L);
+    /** In the sync tag: whether a cabinet's doors are open. On a contraption the block's state can't say it in time. */
+    public static final String TAG_DOORS_OPEN = "DoorsOpen";
+    private static final ConsoleMovingInteraction BLOCKS = new ConsoleMovingInteraction();
+
     /** How far beyond a player's reach a click still counts: the cabin moves between the click and its arrival. */
     private static final double REACH_SLACK = 4;
 
@@ -75,8 +81,12 @@ public final class MovingConsole implements ConsoleHost {
             return null;
         if (context.temporaryData instanceof MovingConsole moving && !moving.closed)
             return moving;
-        if (!(context.state.getBlock() instanceof PanelBlock block)
-                || !(block.newBlockEntity(context.localPos, context.state) instanceof PanelBlockEntity console))
+        // the block as the contraption holds it now: a cabinet's doors may have been worked since it was assembled
+        StructureBlockInfo held = context.contraption == null ? null : context.contraption.getBlocks().get(context.localPos);
+        net.minecraft.world.level.block.state.BlockState state = held != null && held.state().is(context.state.getBlock())
+                ? held.state() : context.state;
+        if (!(state.getBlock() instanceof PanelBlock block)
+                || !(block.newBlockEntity(context.localPos, state) instanceof PanelBlockEntity console))
             return null;
         MovingConsole moving = new MovingConsole(context, console);
         context.temporaryData = moving;
@@ -143,6 +153,8 @@ public final class MovingConsole implements ConsoleHost {
         *///?}
         // contraptions assembled before Create 6.0.9 rebuild their client block entities from full data, type id included
         tag.putString("id", BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(console.getType()).toString());
+        if (console.getBlockState().hasProperty(PanelBlock.OPEN))
+            tag.putBoolean(TAG_DOORS_OPEN, console.getBlockState().getValue(PanelBlock.OPEN));
         return new ContraptionSyncPayload(entity.getId(), context.localPos, tag);
     }
 
@@ -156,6 +168,11 @@ public final class MovingConsole implements ConsoleHost {
         MovingConsole moving = reached(player, entityId, localPos);
         if (moving == null || Float.isNaN(localX) || Float.isNaN(localY))
             return;
+        if (DOORS.equals(elementId)) {
+            if (player.level().getEntity(entityId) instanceof AbstractContraptionEntity entity)
+                moving.toggleDoors(player, entity);
+            return;
+        }
         PanelElement element = moving.console.getLayout().elementById(elementId).orElse(null);
         if (element == null || zone < 0 || zone >= element.pickBoxes().length)
             return;
@@ -190,6 +207,55 @@ public final class MovingConsole implements ConsoleHost {
             moving.console.setAnalogValue(elementId, analog.value() + Integer.signum(value));
         else
             moving.console.setAnalogValue(elementId, value, player); // they hear each step from their own client
+    }
+
+    /**
+     * A click on a riding cabinet: opens or shuts its doors. With its key (or
+     * a ring carrying it) in the main hand the click locks it, shutting the
+     * doors, or unlocks it, opening them. Locked, the doors open only to a
+     * player with the key in the off hand or on a worn ring, and it stays
+     * locked. No lock is fitted or taken out on a contraption, and each
+     * cabinet is worked by itself: joined ones do not follow.
+     */
+    private void toggleDoors(Player player, AbstractContraptionEntity entity) {
+        net.minecraft.world.level.block.state.BlockState state = console.getBlockState();
+        if (!state.hasProperty(PanelBlock.OPEN))
+            return;
+        boolean open = !state.getValue(PanelBlock.OPEN);
+        BlockPos at = position();
+        net.minecraft.world.item.ItemStack held = player.getMainHandItem();
+        java.util.UUID lock = console.lockId();
+        boolean key = lock != null && (lock.equals(dev.mccastle91.createcontrolling.item.KeyItem.cut(held))
+                || dev.mccastle91.createcontrolling.item.KeyRingItem.holds(held, lock, context.world.registryAccess()));
+        if (key) {
+            open = console.locked();
+            console.setLocked(!console.locked());
+            tell(player, console.locked() ? "locked_now" : "unlocked");
+            context.world.playSound(null, at, net.minecraft.sounds.SoundEvents.TRIPWIRE_CLICK_ON,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.9f, console.locked() ? 0.9f : 1.2f);
+        } else if (open && console.locked() && !dev.mccastle91.createcontrolling.item.KeyItem.ready(player, lock)) {
+            tell(player, "locked");
+            context.world.playSound(null, at, net.minecraft.sounds.SoundEvents.CHEST_LOCKED,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1f);
+            return;
+        }
+        if (state.getValue(PanelBlock.OPEN) != open) {
+            if (!open)
+                console.closeGuards();
+            net.minecraft.world.level.block.state.BlockState next = state.setValue(PanelBlock.OPEN, open);
+            console.setBlockState(next);
+            StructureBlockInfo info = context.contraption.getBlocks().get(context.localPos);
+            if (info != null)
+                BLOCKS.setBlock(entity, context.localPos, new StructureBlockInfo(info.pos(), next, info.nbt()));
+            context.world.playSound(null, at, open ? net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN
+                    : net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE, net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1.15f);
+        }
+        changed();
+        syncDue = true;
+    }
+
+    private static void tell(Player player, String key) {
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable("gui.create_controlling." + key), true);
     }
 
     /** The running console a player says they worked, if they could have: it exists and is within reach. */

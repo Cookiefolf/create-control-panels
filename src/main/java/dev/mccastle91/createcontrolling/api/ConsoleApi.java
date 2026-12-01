@@ -34,8 +34,8 @@ import java.util.function.Function;
  */
 public final class ConsoleApi {
 
-    /** 1: first release (mod 0.2.8). */
-    public static final int VERSION = 1;
+    /** 1: first release (mod 0.2.8). 2: cabinets, their doors and locks (mod 0.3.0). */
+    public static final int VERSION = 2;
 
     private ConsoleApi() {
     }
@@ -85,6 +85,30 @@ public final class ConsoleApi {
     /** The console at a position, if there is one. */
     public static Optional<PanelBlockEntity> console(BlockGetter level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof PanelBlockEntity console ? Optional.of(console) : Optional.empty();
+    }
+
+    /** Whether the console is a cabinet: one with doors. (Since version 2.) */
+    public static boolean isCabinet(PanelBlockEntity console) {
+        return console.cabinet() != null;
+    }
+
+    /** Whether the console's parts can be reached: always true but for a cabinet with its doors shut. (Since version 2.) */
+    public static boolean isOpen(PanelBlockEntity console) {
+        return !console.doorsClosed();
+    }
+
+    /** Whether a cabinet is locked; false for anything else. (Since version 2.) */
+    public static boolean isLocked(PanelBlockEntity console) {
+        return console.locked();
+    }
+
+    /**
+     * Whether the player has the key to this cabinet's lock to hand: in
+     * either hand, loose or on a Key Ring, or on a worn ring. False for a
+     * cabinet without a lock. (Since version 2.)
+     */
+    public static boolean hasKey(net.minecraft.world.entity.player.Player player, PanelBlockEntity console) {
+        return dev.mccastle91.createcontrolling.item.KeyItem.holds(player, console.lockId());
     }
 
     /** A console's components, in the order they were added. Read-only: change them through the methods here. */

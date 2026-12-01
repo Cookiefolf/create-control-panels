@@ -150,6 +150,18 @@ ConsoleApi.addSignalListener((console, part, strength) -> { /* server only */ })
 
 `setSignal` works a control the way a hand would; on a lamp or meter it makes the console send on that part's frequency, or show the value directly if the part has none. `ConsoleApi.release(console)` ends that.
 
+## Cabinets and locks (version 2, mod 0.3.0)
+
+```java
+if (ConsoleApi.VERSION >= 2 && ConsoleApi.isCabinet(console)) {
+    boolean reachable = ConsoleApi.isOpen(console);    // false behind shut doors
+    boolean locked = ConsoleApi.isLocked(console);
+    boolean mayOpen = ConsoleApi.hasKey(player, console);
+}
+```
+
+These only read. `setSignal` still works behind shut or locked doors, as a computer does: a lock keeps hands out, not signals. A Key Switch ignores `setSignal`.
+
 ## Not in version 1
 
 - Typed-text options and options with their own widgets.
