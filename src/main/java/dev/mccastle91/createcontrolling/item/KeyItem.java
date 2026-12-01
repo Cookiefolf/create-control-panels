@@ -88,13 +88,35 @@ public class KeyItem extends Item {
         return String.format(Locale.ROOT, "%04X", (int) (cut.getLeastSignificantBits() & 0xFFFF));
     }
 
-    /** Whether the player carries a key with this cut, in a hand or anywhere in the inventory. */
+    /**
+     * The Key Rings a player wears rather than carries: none, unless a mod
+     * with slots to wear things in is installed (Curios, see compat/curios).
+     */
+    public static java.util.function.Function<Player, List<ItemStack>> worn = player -> List.of();
+
+    /**
+     * Whether the player carries a key with this cut: in a hand or anywhere
+     * in the inventory, loose or on a Key Ring, or on a ring they wear.
+     */
     public static boolean holds(Player player, @Nullable UUID cut) {
         if (cut == null)
             return false;
+        var registries = player.level().registryAccess();
         var inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++)
-            if (cut.equals(cut(inventory.getItem(slot))))
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (cut.equals(cut(stack)) || KeyRingItem.holds(stack, cut, registries))
+                return true;
+        }
+        return wears(player, cut);
+    }
+
+    /** Whether a key with this cut is on a Key Ring the player wears. */
+    public static boolean wears(Player player, @Nullable UUID cut) {
+        if (cut == null)
+            return false;
+        for (ItemStack ring : worn.apply(player))
+            if (KeyRingItem.holds(ring, cut, player.level().registryAccess()))
                 return true;
         return false;
     }

@@ -409,6 +409,77 @@ public class CabinetGameTests {
         helper.succeed();
     }
 
+    /** The Key Ring: keys go on it through its menu, it works locks, and worn it opens what its keys fit. */
+    @GameTest(template = EMPTY)
+    public void aKeyRingCarriesKeys(GameTestHelper helper) {
+        PanelBlockEntity cabinet = place(helper, POS, CabinetKind.SURFACE);
+        var level = helper.getLevel();
+        BlockPos abs = helper.absolutePos(POS);
+        PanelBlock block = (PanelBlock) cabinet.getBlockState().getBlock();
+        //? if >=1.21 {
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        //?} else {
+        /*var player = helper.makeMockPlayer();
+        *///?}
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var key = new net.minecraft.world.item.ItemStack(CCContent.KEY.get());
+        check(block.useKey(key, level, abs, player) && cabinet.hasLock(), "The key fitted no lock");
+        java.util.UUID cut = cabinet.lockId();
+
+        // the ring in the hand, opened: its slots take keys and nothing else, and the ring holds what they hold
+        var ring = new net.minecraft.world.item.ItemStack(CCContent.KEY_RING.get());
+        player.setItemInHand(hand, ring);
+        var menu = new dev.mccastle91.createcontrolling.item.KeyRingMenu(CCContent.KEY_RING_MENU.get(), 1, player.getInventory(), hand);
+        check(!menu.getSlot(0).mayPlace(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK))
+                && menu.getSlot(0).mayPlace(key), "The ring's slots should take keys only");
+        check(!dev.mccastle91.createcontrolling.item.KeyItem.holds(player, cut), "An empty ring counted as the key");
+        menu.getSlot(3).set(key.copy());
+        check(dev.mccastle91.createcontrolling.item.KeyRingItem.holds(ring, cut, level.registryAccess())
+                && dev.mccastle91.createcontrolling.item.KeyRingItem.count(ring, level.registryAccess()) == 1,
+                "The key put on the ring is not on the ring");
+        check(dev.mccastle91.createcontrolling.item.KeyItem.holds(player, cut), "A key on a carried ring should count as carried");
+        // the open ring stays in its hand
+        int heldSlot = -1;
+        for (int i = 0; i < menu.slots.size(); i++)
+            if (menu.getSlot(i).getItem() == ring)
+                heldSlot = i;
+        check(heldSlot >= 0 && !menu.getSlot(heldSlot).mayPickup(player), "The open ring could be taken out of its hand");
+        menu.removed(player);
+
+        // the ring locks and unlocks like the key on it, and takes no lock out
+        check(block.useKey(ring, level, abs, player) && cabinet.locked(), "The ring did not lock the cabinet");
+        check(block.useKey(ring, level, abs, player) && !cabinet.locked() && open(helper, POS), "The ring did not unlock the cabinet");
+        player.setShiftKeyDown(true);
+        block.useKey(ring, level, abs, player);
+        player.setShiftKeyDown(false);
+        check(cabinet.hasLock(), "A ring took the lock out");
+        if (!cabinet.locked())
+            block.useKey(ring, level, abs, player);
+        check(cabinet.locked() && !open(helper, POS), "The cabinet should be locked and shut again");
+
+        // a ring with other keys is refused
+        var stranger = new net.minecraft.world.item.ItemStack(CCContent.KEY_RING.get());
+        var other = new net.minecraft.world.item.ItemStack(CCContent.KEY.get());
+        dev.mccastle91.createcontrolling.item.KeyItem.setCut(other, java.util.UUID.randomUUID());
+        dev.mccastle91.createcontrolling.item.KeyRingItem.setKeys(stranger, java.util.List.of(other), level.registryAccess());
+        block.useKey(stranger, level, abs, player);
+        check(cabinet.locked(), "A ring without the key unlocked the cabinet");
+
+        // worn (as in a Curios slot), the ring opens a locked cabinet to a plain click and leaves it locked
+        player.setItemInHand(hand, net.minecraft.world.item.ItemStack.EMPTY);
+        click(helper, POS, 8, 7.5, CabinetKind.SURFACE.doorLift());
+        check(!open(helper, POS), "A locked cabinet opened to someone with no key");
+        var before = dev.mccastle91.createcontrolling.item.KeyItem.worn;
+        try {
+            dev.mccastle91.createcontrolling.item.KeyItem.worn = who -> java.util.List.of(ring);
+            check(click(helper, POS, 8, 7.5, CabinetKind.SURFACE.doorLift()) && open(helper, POS) && cabinet.locked(),
+                    "A worn ring did not open the cabinet its key fits");
+        } finally {
+            dev.mccastle91.createcontrolling.item.KeyItem.worn = before;
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY)
     public void joinedCabinetsOpenTogetherAndTheEmbeddedOneIsAWholeBlock(GameTestHelper helper) {
         // two single doors hinged on their outer sides: one wide pair

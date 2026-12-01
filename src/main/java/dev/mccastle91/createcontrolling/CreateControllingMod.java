@@ -74,6 +74,8 @@ public class CreateControllingMod {
         if (FMLEnvironment.dist == Dist.CLIENT)
             CreateControllingClient.init(modEventBus);
         // Optional: the class below is only ever loaded with CC: Tweaked present
+        if (ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.curios.CuriosCompat.MOD_ID))
+            dev.mccastle91.createcontrolling.compat.curios.CuriosCompat.init();
         if (ModList.get().isLoaded("computercraft"))
             ComputerCraftCompat.init(modEventBus);
         //? if neoforge {

@@ -1,10 +1,11 @@
-"""Draws the Cabinet Key's two icons.
+"""Draws the Cabinet Key's icons and the Key Ring's.
 
     python tools/key_textures.py [preview.png]
 
 Writes textures/item/key.png (a blank: a smooth blade), key_cut.png (the
 same key with teeth) and key_bow.png (the ring at the top in grays, laid
-over either and tinted when a key is dyed). To change the look, change the grids or COLORS below
+over either and tinted when a key is dyed), key_ring.png, and
+textures/slot/key_ring.png (the ring's shape in gray, for its empty Curios slot). To change the look, change the grids or COLORS below
 and run it again. With a path it also writes both side by side, enlarged,
 to look at. Needs only Python's standard library.
 """
@@ -23,6 +24,11 @@ COLORS = {
     's': (0xA8, 0x74, 0x2C, 255),
     'm': (0xDB, 0xA6, 0x45, 255),
     'l': (0xF7, 0xDC, 0x86, 255),
+    # the ring itself is iron
+    'O': (0x2E, 0x2E, 0x33, 255),
+    'd': (0x6C, 0x70, 0x78, 255),
+    'g': (0x9A, 0x9E, 0xA6, 255),
+    'G': (0xD8, 0xDC, 0xE2, 255),
 }
 
 BLANK = [
@@ -52,6 +58,27 @@ CUT = BLANK[:9] + [
     '.olmsoooo.......',
     '.omosmo.........',
     '..o.ooo.........',
+    '................',
+]
+
+
+# an iron ring with two brass keys hanging from it
+RING = [
+    '................',
+    '.....OOOOOO.....',
+    '....OGGggggO....',
+    '...OGgOOOOgdO...',
+    '...OGO....OdO...',
+    '...OgO....OdO...',
+    '...OgO....OdO...',
+    '...OgdOOOOgdO...',
+    '....OdggdddO....',
+    '...omOOOOOOmo...',
+    '..olmo....omlo..',
+    '.olmoo....oomlo.',
+    '.omsmo....omsmo.',
+    '.oooso....osooo.',
+    '...oo......oo...',
     '................',
 ]
 
@@ -93,12 +120,17 @@ def main():
     write_png(os.path.join(ITEM, 'key_cut.png'), cut)
     ring = bow(BLANK)
     write_png(os.path.join(ITEM, 'key_bow.png'), ring)
+    key_ring = pixels(RING)
+    write_png(os.path.join(ITEM, 'key_ring.png'), key_ring)
+    slot = os.path.join(ITEM, '..', 'slot')
+    os.makedirs(slot, exist_ok=True)
+    write_png(os.path.join(slot, 'key_ring.png'), [[(0x5A, 0x5A, 0x5A, 255) if px[3] else px for px in row] for row in key_ring])
     if len(sys.argv) > 1:
         scale, back = 12, (0x8B, 0x8B, 0x8B, 255)
         rows = []
         for y in range(16):
             row = []
-            for icon in (blank, cut, tinted(cut, ring, (0xB0, 0x2E, 0x26)), tinted(cut, ring, (0x3C, 0x44, 0xAA)),
+            for icon in (key_ring, blank, cut, tinted(cut, ring, (0xB0, 0x2E, 0x26)), tinted(cut, ring, (0x3C, 0x44, 0xAA)),
                          tinted(blank, ring, (0x80, 0xC7, 0x1F)), tinted(cut, ring, (0xF9, 0xFF, 0xFE)),
                          tinted(cut, ring, (0x1D, 0x1D, 0x21))):
                 for px in icon[y]:

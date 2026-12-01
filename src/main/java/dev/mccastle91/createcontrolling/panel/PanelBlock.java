@@ -570,7 +570,8 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
      */
     public boolean dressesOnPlainClick(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
         // a key works the cabinet's lock, whatever part is under the crosshair
-        return cabinet() != null && stack.getItem() instanceof KeyItem;
+        return cabinet() != null && (stack.getItem() instanceof KeyItem
+                || stack.getItem() instanceof dev.mccastle91.createcontrolling.item.KeyRingItem);
     }
 
     // --- Locks ---------------------------------------------------------------
@@ -589,6 +590,14 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
             if (cabinet.locked())
                 return true;
         return false;
+    }
+
+    /** Whether the player wears, on a Key Ring, the key of every locked cabinet joined into the one at {@code pos}. */
+    public static boolean wearsKeys(Level level, BlockPos pos, Player player) {
+        for (PanelBlockEntity cabinet : joinedConsoles(level, pos, MAX_DOOR_GROUP))
+            if (cabinet.locked() && !KeyItem.wears(player, cabinet.lockId()))
+                return false;
+        return true;
     }
 
     /** Tells a player the cabinet is locked, with a locked chest's rattle. Server side. */
@@ -611,12 +620,20 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
      * into one are worked together, each by the keys that fit it.
      */
     public boolean useKey(ItemStack stack, Level level, BlockPos pos, Player player) {
-        if (cabinet() == null || !(stack.getItem() instanceof KeyItem)
+        boolean ring = stack.getItem() instanceof dev.mccastle91.createcontrolling.item.KeyRingItem;
+        if (cabinet() == null || !(ring || stack.getItem() instanceof KeyItem)
                 || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
             return false;
         if (level.isClientSide)
             return true;
-        java.util.UUID cut = KeyItem.cut(stack);
+        // a ring works a lock with the key on it that fits; it fits no new lock and takes none out
+        if (ring && !panel.hasLock()) {
+            tell(player, "ring_no_lock");
+            return true;
+        }
+        java.util.UUID cut = !ring ? KeyItem.cut(stack)
+                : dev.mccastle91.createcontrolling.item.KeyRingItem.holds(stack, panel.lockId(), level.registryAccess())
+                ? panel.lockId() : null;
         java.util.List<PanelBlockEntity> group = joinedConsoles(level, pos, MAX_DOOR_GROUP);
         float pitch;
         if (!panel.hasLock()) {
@@ -640,7 +657,7 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
                     cabinet.setLock(cut);
             pitch = 1.4f;
         } else if (!panel.lockId().equals(cut)) {
-            tell(player, cut == null ? "key_blank_refused" : "key_wrong");
+            tell(player, ring ? "ring_no_fit" : cut == null ? "key_blank_refused" : "key_wrong");
             level.playSound(null, pos, net.minecraft.sounds.SoundEvents.CHEST_LOCKED,
                     net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1f);
             return true;
@@ -649,9 +666,9 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
                 if (cut.equals(cabinet.lockId()))
                     cabinet.setLocked(false);
             tell(player, "unlocked");
-            setDoors(level, pos, true);
+            setDoors(level, pos, true, true);
             pitch = 1.2f;
-        } else if (player.isShiftKeyDown()) {
+        } else if (player.isShiftKeyDown() && !ring) {
             for (PanelBlockEntity cabinet : group)
                 if (cut.equals(cabinet.lockId()))
                     cabinet.setLock(null);
@@ -715,9 +732,14 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
      * it, with one sound. Server side; does nothing on a block without doors.
      */
     public static void setDoors(Level level, BlockPos pos, boolean open) {
+        setDoors(level, pos, open, false);
+    }
+
+    /** @param withKey whether whoever opens them has the key: locked doors open to nothing else */
+    public static void setDoors(Level level, BlockPos pos, boolean open, boolean withKey) {
         if (level.isClientSide || !level.getBlockState(pos).hasProperty(OPEN))
             return;
-        if (open && lockedAt(level, pos))
+        if (open && !withKey && lockedAt(level, pos))
             return;
         boolean any = false;
         for (PanelBlockEntity cabinet : joinedConsoles(level, pos, MAX_DOOR_GROUP)) {
@@ -769,10 +791,13 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         boolean sneaking = player.isShiftKeyDown();
         // a shut cabinet does one thing: it opens
         if (doorsClosed(state)) {
-            if (lockedAt(level, pos))
-                refuseLocked(level, pos, player);
-            else
+            // locked, it opens only to someone wearing its key (and stays locked: shut again, it is shut to the rest)
+            if (!lockedAt(level, pos))
                 setDoors(level, pos, true);
+            else if (wearsKeys(level, pos, player))
+                setDoors(level, pos, true, true);
+            else
+                refuseLocked(level, pos, player);
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         Optional<ConsolePicker.Pick> pick = Optional.empty();

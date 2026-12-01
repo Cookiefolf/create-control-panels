@@ -150,6 +150,16 @@ public final class CCContent {
                     () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(
                             dev.mccastle91.createcontrolling.item.KeyDyeRecipe::new));
 
+    /** A ring of keys (0.3.0): see {@link dev.mccastle91.createcontrolling.item.KeyRingItem}. */
+    public static final ItemEntry<dev.mccastle91.createcontrolling.item.KeyRingItem> KEY_RING = REGISTRATE
+            .item("key_ring", dev.mccastle91.createcontrolling.item.KeyRingItem::new)
+            .register();
+
+    public static final com.tterrag.registrate.util.entry.MenuEntry<dev.mccastle91.createcontrolling.item.KeyRingMenu> KEY_RING_MENU = REGISTRATE
+            .menu("key_ring", (type, id, inventory) -> new dev.mccastle91.createcontrolling.item.KeyRingMenu(type, id, inventory),
+                    () -> dev.mccastle91.createcontrolling.client.KeyRingScreen::new)
+            .register();
+
     public static final BlockEntityEntry<CreatePanelBlockEntity> CONTROL_PANEL_ENTITY = REGISTRATE
             .blockEntity("control_panel", CreatePanelBlockEntity::new)
             .validBlocks(CONTROL_PANEL, COPYCAT_CONTROL_PANEL, SURFACE_CABINET, EMBEDDED_CABINET,
