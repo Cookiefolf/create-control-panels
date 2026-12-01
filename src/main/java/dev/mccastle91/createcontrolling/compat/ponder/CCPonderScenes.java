@@ -205,6 +205,91 @@ public class CCPonderScenes {
         console(scene, console, readings);
     }
 
+    // --- Cabinets, locks and keys ---------------------------------------------
+
+    public static void cabinet(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("cabinet", "Console Cabinets, Locks and Keys");
+        scene.configureBasePlate(0, 0, 5);
+        scene.showBasePlate();
+
+        // a Console Cabinet on a wall, its doors towards the camera
+        BlockPos cabinet = new BlockPos(2, 2, 2);
+        Selection only = util.select().position(cabinet);
+        Vec3 doors = new Vec3(2.5, 2.5, 2.5);
+        Vec3 above = new Vec3(2.5, 3.1, 2.75);
+        var open = dev.mccastle91.createcontrolling.panel.PanelBlock.OPEN;
+
+        scene.idle(10);
+        scene.world().showSection(util.select().fromTo(2, 1, 3, 2, 2, 3), Direction.DOWN);
+        scene.idle(5);
+        console(scene, cabinet, be -> {
+            mount(be, PanelElements.TOGGLE_SWITCH, Spot.of(PanelElements.TOGGLE_SWITCH, 3, 9));
+            mount(be, PanelElements.LAMP, Spot.of(PanelElements.LAMP, 11, 9)).setColor(DyeColor.LIME);
+            mount(be, PanelElements.NEEDLE_METER, Spot.of(PanelElements.NEEDLE_METER, 5, 2));
+        });
+        scene.world().showSection(only, Direction.SOUTH);
+        scene.idle(20);
+
+        scene.overlay().showText(70)
+                .text("A Console Cabinet is a console kept behind doors")
+                .pointAt(doors)
+                .placeNearTarget()
+                .attachKeyFrame();
+        scene.idle(80);
+
+        scene.overlay().showControls(above, Pointing.DOWN, 30).rightClick();
+        scene.idle(7);
+        scene.world().modifyBlock(cabinet, state -> state.setValue(open, true), false);
+        scene.overlay().showText(80)
+                .text("Click it to open, and design it like any console; click its rim or a door to shut it")
+                .pointAt(doors)
+                .placeNearTarget()
+                .attachKeyFrame();
+        scene.idle(90);
+        scene.world().modifyBlock(cabinet, state -> state.setValue(open, false), false);
+        scene.idle(20);
+
+        scene.overlay().showControls(above, Pointing.DOWN, 40).rightClick()
+                .withItem(new ItemStack(CCContent.KEY.get()));
+        scene.idle(7);
+        body(scene, only, nbt -> nbt.putUUID(PanelBlockEntity.TAG_LOCK, new java.util.UUID(7L, 7L)));
+        scene.overlay().showText(80)
+                .text("Use a blank Cabinet Key on it to fit a lock: the key is cut to that lock")
+                .pointAt(doors)
+                .placeNearTarget()
+                .attachKeyFrame();
+        scene.idle(90);
+
+        body(scene, only, nbt -> nbt.putBoolean(PanelBlockEntity.TAG_LOCKED, true));
+        scene.overlay().showText(90)
+                .colored(PonderPalette.RED)
+                .text("The key now locks and unlocks it. Locked, it opens to no one else and breaks as slowly as obsidian")
+                .pointAt(doors)
+                .placeNearTarget()
+                .attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showText(80)
+                .text("Craft a cut key with blank keys to copy it; a Key Ring carries up to nine keys")
+                .pointAt(doors)
+                .placeNearTarget()
+                .attachKeyFrame();
+        scene.idle(90);
+
+        scene.overlay().showControls(above, Pointing.DOWN, 40).rightClick().whileSneaking()
+                .withItem(new ItemStack(net.minecraft.world.item.Items.GLASS_PANE));
+        scene.idle(7);
+        body(scene, only, nbt -> nbt.putBoolean(PanelBlockEntity.TAG_WINDOW, true));
+        console(scene, cabinet, be -> each(be, PanelElements.LAMP, lamp -> lamp.setReceivedStrength(15)));
+        scene.overlay().showText(90)
+                .text("Sneak-click with a glass pane to glaze the doors, so lamps and gauges show while it is shut")
+                .pointAt(doors)
+                .placeNearTarget()
+                .attachKeyFrame();
+        scene.idle(100);
+        scene.markAsFinished();
+    }
+
     // --- Linking ------------------------------------------------------------
 
     public static void linking(SceneBuilder scene, SceneBuildingUtil util) {
