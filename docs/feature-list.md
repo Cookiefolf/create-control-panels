@@ -1,6 +1,6 @@
 # Feature list
 
-Updated 2026-11-22, after 0.2.7; the 0.2.8 work is marked below. Sources: the earlier planned/parked list in CLAUDE.md, GitHub issues #1–#7, and all 52 CurseForge comments. `GH #n` is an issue on mccastle91/create-control-panels; `CF` is a CurseForge comment.
+Updated 2026-12-06 (GitHub issues #1–#14 triaged; see "From the GitHub issues" below); before that 2026-11-22, after 0.2.7. Sources: the earlier planned/parked list in CLAUDE.md, GitHub issues, and all 52 CurseForge comments. `GH #n` is an issue on mccastle91/create-control-panels; `CF` is a CurseForge comment.
 
 Where a request is filed under "Planned" or "Add-on", that follows what the author already answered in public. Everything under "Requested, not decided" is waiting for a decision.
 
@@ -22,6 +22,17 @@ The author moved security into the main mod (2026-11-29): "having a separate pan
 - Rim walls stay 1 px; thinner walls only if that turns out to be a problem.
 - The author asked for a toggle in the blueprint designer to highlight the outer pixels a cabinet can't take. Not needed as asked: parts were already kept to 1..15 px on every console, which is exactly the cabinet's recess. To be confirmed with the author.
 - **Unlikely:** per-component locks (GH #3): the author doesn't like them.
+
+### From the GitHub issues (2026-12-06, on `cabinets`, not seen in-game)
+
+| Feature | Source | Notes |
+|---|---|---|
+| Floor Button numbers are the floors' own: 0 and negative floors, -64 to 64 | GH #14 | Create numbers a shaft from 0 at the lowest floor. Buttons from 0.2.9/0.2.10 load as one less. Floors named in letters need the floor selector. |
+| Glowing labels | GH #11 | A Glow toggle in the designer; free. |
+| French: the contributor's corrections | GH #4 | Merged, with the two shorter palette names. 62 newer lines still await their review. |
+| Sneak-click to dye | GH #8 | Built earlier on this branch with casings and glass. |
+
+Still open from the issues: redstone in and out through a console's sides (GH #10, a possible feature), an emergency-stop button and a multi-position rotary selector (GH #9, planned after cabinets), and from GH #3 `getKeyId()` and unlocking from a computer (not decided).
 
 ## Built for 0.2.8, awaiting the in-game check
 
@@ -74,7 +85,7 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 | Goggles overlay redesign, with a per-console off switch | Earlier list, CF (glitchtechscience) | The overlay is switched off since 0.2.5. |
 | Icon palette in the designer | Earlier list | Deferred from the 0.2.6 reskin. |
 | Small animations (button press, lever swing) | Earlier list | Keep them simple. |
-| Translations: finish `fr_fr`, more languages | GH #4 | French ships since 0.2.8 with 36 machine-translated lines; ask the contributor to review those and for shorter names for the two palette buttons that are cut (draft reply in `curseforge/issue-4-reply.md`). The author speaks English and Spanish. |
+| Translations: finish `fr_fr`, more languages | GH #4 | The contributor reviewed everything up to 0.2.8 (merged 2026-12-06). The 62 lines added since need their review. The author speaks English and Spanish. |
 | Component costs from data packs | Follow-up to the 0.2.8 config work | Today costs are fixed in code, with one switch to make everything free. |
 | Replace the AI-made banner and logo | CF (user_dmeww750ra5gvaze) | Author said these two are still to be replaced. |
 

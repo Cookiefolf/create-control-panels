@@ -12,8 +12,11 @@ import java.util.Map;
 
 /**
  * An elevator's call button: on a console that rides a Create elevator, a
- * press sends the cabin to one floor, counted from the lowest (floor 1). The
- * button glows while its floor is where the cabin stands or is heading.
+ * press sends the cabin to the floor that has the button's number as its
+ * name. Create numbers a shaft's floors itself, from 0 at the lowest unless a
+ * player names one otherwise, and a name may be negative, so the number runs
+ * either side of 0. The button glows while its floor is where the cabin
+ * stands or is heading.
  *
  * <p>It has no frequency. The part only knows its floor and that it was
  * pressed; what carries the console calls the floor and lights the button
@@ -22,11 +25,14 @@ import java.util.Map;
  */
 public class FloorButtonElement extends PanelElement implements ColorableElement {
 
+    /** Until 0.2.10: the floor counted from the lowest, which was 1. Read, never written. */
     public static final String TAG_FLOOR = "Floor";
+    public static final String TAG_NUMBER = "FloorNumber";
     public static final String TAG_COLOR = "Color";
     public static final String TAG_DARK_NUMBER = "DarkNumber";
     public static final String OPTION_FLOOR = "floor";
     public static final String OPTION_LIGHT_NUMBER = "light_number";
+    public static final int MIN_FLOOR = -64;
     public static final int MAX_FLOOR = 64;
     public static final DyeColor DEFAULT_COLOR = DyeColor.GRAY;
     /** How long the cap stays down after a press. */
@@ -35,7 +41,7 @@ public class FloorButtonElement extends PanelElement implements ColorableElement
     private static final int PRESSED = 1;
     private static final int LIT = 2;
 
-    private int floor = 1;
+    private int floor = 0;
     private DyeColor color = DEFAULT_COLOR;
     /** The number glows light, as on Create's Contraption Controls, or is printed dark (for a pale cap). */
     private boolean lightNumber = true;
@@ -82,13 +88,22 @@ public class FloorButtonElement extends PanelElement implements ColorableElement
         return pressTicks == 0;
     }
 
-    /** The floor this button calls, 1 for the lowest. */
+    /** The number of the floor this button calls: the floor's short name on the elevator, read as a number. */
     public int floor() {
         return floor;
     }
 
     public void setFloor(int floor) {
-        this.floor = Mth.clamp(floor, 1, MAX_FLOOR);
+        this.floor = Mth.clamp(floor, MIN_FLOOR, MAX_FLOOR);
+    }
+
+    /** Whether a floor's short name is this button's number ("0", "-1", "12"; "G" is no number). */
+    public boolean calls(String shortName) {
+        try {
+            return shortName != null && Integer.parseInt(shortName.trim(), 10) == floor;
+        } catch (NumberFormatException notANumber) {
+            return false;
+        }
     }
 
     public boolean lightNumber() {
@@ -140,7 +155,7 @@ public class FloorButtonElement extends PanelElement implements ColorableElement
     public List<PartOption> options() {
         return List.of(
                 PartOption.stepper(OPTION_FLOOR,
-                        Component.translatable("gui.create_controlling.floor", floor), floor, 1, MAX_FLOOR, 1),
+                        Component.translatable("gui.create_controlling.floor", floor), floor, MIN_FLOOR, MAX_FLOOR, 1),
                 PartOption.toggle(OPTION_LIGHT_NUMBER, Component.translatable(lightNumber
                         ? "gui.create_controlling.floor_number.light" : "gui.create_controlling.floor_number.dark"),
                         lightNumber));
@@ -164,7 +179,7 @@ public class FloorButtonElement extends PanelElement implements ColorableElement
 
     @Override
     protected void saveOptions(CompoundTag tag, HolderLookup.Provider registries) {
-        tag.putInt(TAG_FLOOR, floor);
+        tag.putInt(TAG_NUMBER, floor);
         tag.putString(TAG_COLOR, color.getName());
         if (!lightNumber)
             tag.putBoolean(TAG_DARK_NUMBER, true);
@@ -172,7 +187,12 @@ public class FloorButtonElement extends PanelElement implements ColorableElement
 
     @Override
     protected void loadOptions(CompoundTag tag, HolderLookup.Provider registries) {
-        setFloor(tag.contains(TAG_FLOOR) ? tag.getInt(TAG_FLOOR) : 1);
+        // a button saved before floors went by their numbers counted from 1 at the lowest floor,
+        // which Create numbers 0: one less calls the same floor in a shaft nobody renumbered
+        if (tag.contains(TAG_NUMBER))
+            setFloor(tag.getInt(TAG_NUMBER));
+        else
+            setFloor(tag.contains(TAG_FLOOR) ? tag.getInt(TAG_FLOOR) - 1 : 0);
         setColor(DyeColor.byName(tag.getString(TAG_COLOR), DEFAULT_COLOR));
         lightNumber = !tag.getBoolean(TAG_DARK_NUMBER);
     }

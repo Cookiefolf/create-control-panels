@@ -402,6 +402,9 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
         p.box(bezel, bezel, bezel, w - bezel, d - bezel, top, component, lit ? color : scale(color, 0.55f), glow);
         String number = Integer.toString(button.floor());
         float lineHeight = number.length() > 1 ? 1.2f : 1.6f;
+        // "-12" is wider than the cap at that size: it is drawn as small as it takes to fit
+        float room = w - 2 * bezel - 0.2f;
+        lineHeight = Math.min(lineHeight, room * font.lineHeight / font.width(number));
         float textWidth = font.width(number) * lineHeight / font.lineHeight;
         float x = button.x() + (w - textWidth) / 2, y = button.y() + (d - lineHeight * ComponentPainter.GLYPH_HEIGHT) / 2;
         if (button.lightNumber()) {
@@ -555,7 +558,7 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
             };
             // a font line includes descender space: nudge glyphs to sit centred
             p.faceText(font, line, x, label.y() + (row + 0.12f) * lineHeight, LIFT, lineHeight,
-                    0xFF000000 | label.color(), light);
+                    0xFF000000 | label.color(), label.glowing() ? ComponentPainter.FULL_BRIGHT : light);
             row++;
         }
     }

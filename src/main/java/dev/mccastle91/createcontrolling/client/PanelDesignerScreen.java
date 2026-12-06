@@ -165,6 +165,7 @@ public class PanelDesignerScreen extends Screen {
     private EditBox nameBox;
     private final List<Button> nameOnly = new ArrayList<>();
     private ThemedButton wrapButton;
+    private ThemedButton glowButton;
     /** Set while the text box is filled from a label, which may hold more than now fits. */
     private boolean loadingLabelText;
     private AngleSlider angleSlider;
@@ -418,10 +419,13 @@ public class PanelDesignerScreen extends Screen {
         labelOnly.add(button(Component.translatable("gui.create_controlling.size_more"), b -> adjustScale(1), sideX + 60, y + 32, 58));
         labelOnly.add(button(Component.translatable("gui.create_controlling.width_less"), b -> adjustLabelWidth(-1), sideX, y + 48, 58));
         labelOnly.add(button(Component.translatable("gui.create_controlling.width_more"), b -> adjustLabelWidth(1), sideX + 60, y + 48, 58));
-        labelOnly.add(button(Component.translatable("gui.create_controlling.text_color"), b -> openColorPicker(ColorTarget.TEXT, b), sideX, y + 64, COLUMN - 2));
+        labelOnly.add(button(Component.translatable("gui.create_controlling.text_color"), b -> openColorPicker(ColorTarget.TEXT, b), sideX, y + 64, 58));
         wrapButton = button(Component.empty(), b -> toggleWrap(), sideX, y + 80, COLUMN - 2)
                 .tooltip(Component.translatable("gui.create_controlling.wrap.tooltip"));
         labelOnly.add(wrapButton);
+        glowButton = button(Component.empty(), b -> toggleGlow(), sideX + 60, y + 64, 58)
+                .tooltip(Component.translatable("gui.create_controlling.glow.tooltip"));
+        labelOnly.add(glowButton);
 
         // With nothing selected, the same spot names the console itself; a drawing has no name
         nameBox = null;
@@ -835,6 +839,11 @@ public class PanelDesignerScreen extends Screen {
                 tag.putBoolean("Value", !label.wraps());
                 tag.putInt("Lines", labelLines(label.text(), label.width(), label.scale(), !label.wraps()));
             });
+    }
+
+    private void toggleGlow() {
+        if (selected() instanceof LabelElement label)
+            sendOption("glow", tag -> tag.putBoolean("Value", !label.glowing()));
     }
 
     /** Fills the text box from a label, even one holding more than now fits. */
@@ -1461,6 +1470,11 @@ public class PanelDesignerScreen extends Screen {
             wrapButton.setMessage(Component.translatable(label.wraps()
                     ? "gui.create_controlling.wrap.on" : "gui.create_controlling.wrap.off"));
             wrapButton.setGreen(label.wraps());
+        }
+        if (glowButton != null && element instanceof LabelElement label) {
+            glowButton.setMessage(Component.translatable(label.glowing()
+                    ? "gui.create_controlling.glow.on" : "gui.create_controlling.glow.off"));
+            glowButton.setGreen(label.glowing());
         }
         boolean shapeable = panel != null;
         if (angleSlider != null) {

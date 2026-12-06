@@ -283,6 +283,7 @@ public final class PanelEditOps {
                 case "alignment" -> label.setAlignment(LabelElement.Alignment.byName(op.getString("Value")));
                 case "width" -> label.setLabelWidth(op.getFloat("Value"));
                 case "wrap" -> label.setWrap(op.getBoolean("Value"));
+                case "glow" -> label.setGlowing(op.getBoolean("Value"));
                 default -> {
                 }
             }

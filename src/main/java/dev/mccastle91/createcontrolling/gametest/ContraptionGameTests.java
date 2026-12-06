@@ -272,10 +272,11 @@ public class ContraptionGameTests {
     public void floorButtonCallsTheCabin(GameTestHelper helper) {
         FloorButtonElement ground = PanelElements.FLOOR_BUTTON.create();
         ground.setPos(2, 2);
-        ground.setFloor(1);
+        // Create numbers an unnamed shaft from 0 at the lowest floor
+        ground.setFloor(0);
         FloorButtonElement upper = PanelElements.FLOOR_BUTTON.create();
         upper.setPos(6, 2);
-        upper.setFloor(2);
+        upper.setFloor(1);
         FloorReadoutElement readout = PanelElements.FLOOR_READOUT.create();
         readout.setPos(2, 11);
         ActorSwitchElement selector = PanelElements.ACTOR_SWITCH.create();
