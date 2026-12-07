@@ -34,8 +34,8 @@ import java.util.function.Function;
  */
 public final class ConsoleApi {
 
-    /** 1: first release (mod 0.2.8). */
-    public static final int VERSION = 1;
+    /** 1: first release (mod 0.2.8). 2: text, picture and sound options, resizing options, extra links, world and client ticks. */
+    public static final int VERSION = 2;
 
     private ConsoleApi() {
     }

@@ -64,6 +64,15 @@ public final class ShipSpace implements BlockSpace.Mapper {
     }
 
     @Override
+    public Vec3 worldPoint(Level level, BlockPos pos, Vec3 blockPoint) {
+        Matrix4dc shipToWorld = transform(level, pos, true);
+        if (shipToWorld == null)
+            return blockPoint;
+        Vector3d mapped = shipToWorld.transformPosition(new Vector3d(blockPoint.x, blockPoint.y, blockPoint.z));
+        return new Vec3(mapped.x, mapped.y, mapped.z);
+    }
+
+    @Override
     @Nullable
     public Matrix4dc toWorld(Level level, BlockPos pos) {
         return transform(level, pos, true);

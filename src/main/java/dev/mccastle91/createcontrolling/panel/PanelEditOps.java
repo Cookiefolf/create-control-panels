@@ -105,6 +105,16 @@ public final class PanelEditOps {
                 ItemStack stack = op.contains("Item")
                         ? McCompat.loadStack(op.getCompound("Item"), registries)
                         : ItemStack.EMPTY;
+                int slot = op.getInt("Slot");
+                if (element.inputCount() > 0 && slot >= 2) {
+                    int link = (slot - 2) / 2;
+                    if (link >= Math.min(element.inputCount(), PanelElement.MAX_EXTRA_LINKS))
+                        return;
+                    FrequencyPair was = element.inputFrequency(link);
+                    element.setInputFrequency(link, slot % 2 == 0
+                            ? FrequencyPair.of(stack, was.second()) : FrequencyPair.of(was.first(), stack));
+                    return;
+                }
                 // an actor switch's third slot is its filter: one of the kinds Create's own controls can name
                 if (op.getInt("Slot") == dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement.FILTER_SLOT) {
                     if (element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement actors
@@ -169,7 +179,32 @@ public final class PanelEditOps {
             return analog.setMax(op.getInt("Value"));
         if (element instanceof ReadoutElement readout && key.equals("size"))
             return resizeReadout(layout, readout, op.getInt("Value"));
+        if (element != null && op.contains("Value", net.minecraft.nbt.Tag.TAG_STRING)
+                && element.options().stream().anyMatch(o -> o.key().equals(key) && o.takesText()))
+            return element.setTextOption(key, op.getString("Value"));
+        if (element != null && op.contains("Value", net.minecraft.nbt.Tag.TAG_INT)) {
+            dev.mccastle91.createcontrolling.api.PartSize size = element.footprintFor(key, op.getInt("Value"));
+            if (size != null)
+                return resizeFor(layout, element, size, key, op.getInt("Value"));
+        }
         return withElement(layout, op, target -> applyOption(target, op));
+    }
+
+    private static boolean resizeFor(PanelLayout layout, PanelElement element,
+                                     dev.mccastle91.createcontrolling.api.PartSize size, String key, int value) {
+        float w = size.width(), d = size.depth();
+        float room = PanelElement.AREA_MAX - PanelElement.AREA_MIN;
+        if (w <= 0 || d <= 0 || w > room || d > room)
+            return false;
+        float x = Math.min(element.x(), PanelElement.AREA_MAX - w);
+        float y = Math.min(element.y(), PanelElement.AREA_MAX - d);
+        if ((w != element.width() || d != element.depth())
+                && !layout.isAreaFree(x, y, w, d, element.id(), element instanceof LabelElement))
+            return false;
+        if (!element.setOption(key, value))
+            return false;
+        element.setPos(x, y);
+        return true;
     }
 
     /**

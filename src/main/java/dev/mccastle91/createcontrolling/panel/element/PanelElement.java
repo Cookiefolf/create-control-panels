@@ -252,9 +252,49 @@ public abstract class PanelElement {
         return false;
     }
 
+    public boolean tickInWorld(dev.mccastle91.createcontrolling.api.PartWorld world) {
+        return false;
+    }
+
+    public boolean takeUnsavedTick() {
+        return false;
+    }
+
     /** Whether a state change should be written to disk (latching parts) or is transient. */
     public boolean hasPersistentState() {
         return false;
+    }
+
+    public int inputCount() {
+        return 0;
+    }
+
+    public static final int MAX_EXTRA_LINKS = 2;
+
+    public FrequencyPair inputFrequency(int index) {
+        return FrequencyPair.EMPTY;
+    }
+
+    public void setInputFrequency(int index, FrequencyPair frequency) {
+    }
+
+    public void receiveInput(int index, int strength) {
+    }
+
+    public boolean extraLinkSends(int index) {
+        return false;
+    }
+
+    public int extraLinkStrength(int index) {
+        return 0;
+    }
+
+    public String linkName(int pair) {
+        return pair == 0 ? "gui.create_controlling.link.own" : "gui.create_controlling.link.extra";
+    }
+
+    public String linkHint(int pair) {
+        return "gui.create_controlling.frequency_slot_hint";
     }
 
     // --- Signal --------------------------------------------------------------
@@ -314,6 +354,15 @@ public abstract class PanelElement {
      */
     public boolean setOption(String key, int value) {
         return false;
+    }
+
+    public boolean setTextOption(String key, String value) {
+        return false;
+    }
+
+    @org.jetbrains.annotations.Nullable
+    public dev.mccastle91.createcontrolling.api.PartSize footprintFor(String key, int value) {
+        return null;
     }
 
     /**

@@ -3,17 +3,23 @@ package dev.mccastle91.createcontrolling.api;
 import dev.mccastle91.createcontrolling.config.CCConfig;
 import dev.mccastle91.createcontrolling.panel.ComponentCosts;
 import dev.mccastle91.createcontrolling.panel.CostPayer;
+import dev.mccastle91.createcontrolling.panel.FrequencyPair;
 import dev.mccastle91.createcontrolling.panel.PanelEditOps;
 import dev.mccastle91.createcontrolling.panel.PanelLayout;
 import dev.mccastle91.createcontrolling.panel.element.PanelElement;
 import dev.mccastle91.createcontrolling.panel.element.PanelElementType;
 import dev.mccastle91.createcontrolling.panel.element.PanelElements;
+import dev.mccastle91.createcontrolling.panel.element.PartSound;
+import dev.mccastle91.createcontrolling.util.McCompat;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.util.Mth;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -89,8 +95,105 @@ class ConsoleApiTest {
         }
     }
 
+    static class Sign extends PanelElement {
+        String caption = "";
+        String picture = "";
+        int size = 2;
+        int heard;
+
+        Sign(PanelElementType<Sign> type) {
+            super(type);
+        }
+
+        @Override
+        public float width() {
+            return size;
+        }
+
+        @Override
+        public boolean isTransmitter() {
+            return false;
+        }
+
+        @Override
+        public boolean isReceiver() {
+            return true;
+        }
+
+        @Override
+        public List<PartOption> options() {
+            return List.of(PartOption.text("caption", Component.literal("Caption"), caption, 12),
+                    PartOption.picture("picture", Component.literal("Picture"), picture, "monitor", true),
+                    PartOption.stepper("size", Component.literal("Size: " + size), size, 2, 6, 1));
+        }
+
+        @Override
+        public boolean setOption(String key, int value) {
+            if (!key.equals("size"))
+                return false;
+            size = Mth.clamp(value, 2, 6);
+            return true;
+        }
+
+        @Override
+        public boolean setTextOption(String key, String value) {
+            if (key.equals("caption") && value.length() <= 12)
+                caption = value;
+            else if (key.equals("picture"))
+                picture = value.isEmpty() ? "" : PackMedia.clean(value, picture);
+            else
+                return false;
+            return true;
+        }
+
+        @Override
+        public PartSize footprintFor(String key, int value) {
+            return key.equals("size") ? new PartSize(Mth.clamp(value, 2, 6), depth()) : null;
+        }
+
+        final FrequencyPair[] links = {FrequencyPair.EMPTY, FrequencyPair.EMPTY};
+
+        @Override
+        public int inputCount() {
+            return 2;
+        }
+
+        @Override
+        public FrequencyPair inputFrequency(int index) {
+            return links[index];
+        }
+
+        @Override
+        public void setInputFrequency(int index, FrequencyPair frequency) {
+            links[index] = frequency;
+        }
+
+        @Override
+        public void receiveInput(int index, int strength) {
+            heard = strength;
+        }
+
+        @Override
+        public boolean extraLinkSends(int index) {
+            return index == 1;
+        }
+
+        @Override
+        protected void saveOptions(CompoundTag tag, HolderLookup.Provider registries) {
+            tag.putString("Caption", caption);
+            tag.putInt("Size", size);
+        }
+
+        @Override
+        protected void loadOptions(CompoundTag tag, HolderLookup.Provider registries) {
+            caption = tag.getString("Caption");
+            size = tag.getInt("Size");
+        }
+    }
+
     private static HolderLookup.Provider registries;
     private static PanelElementType<Dimmer> dimmer;
+    private static PanelElementType<Sign> sign;
 
     @BeforeAll
     static void bootstrap() {
@@ -100,6 +203,16 @@ class ConsoleApiTest {
         registries = VanillaRegistries.createLookup();
         dimmer = ConsoleApi.registerComponent("apitest:dimmer", Dimmer::new, 3, 2, 1);
         ConsoleApi.setCost(dimmer, "minecraft:lever", 2);
+        sign = ConsoleApi.registerComponent("apitest:sign", Sign::new, 2, 2, 1);
+    }
+
+    private static Sign addSign(PanelLayout layout, float x, float y) {
+        CompoundTag add = op(PanelEditOps.OP_ADD);
+        add.putString("Type", sign.id());
+        add.putFloat("X", x);
+        add.putFloat("Y", y);
+        assertTrue(PanelEditOps.applyToLayout(layout, add, registries, CostPayer.FREE));
+        return (Sign) layout.elements().get(layout.elements().size() - 1);
     }
 
     private static CompoundTag op(String kind) {
@@ -186,5 +299,108 @@ class ConsoleApiTest {
         PanelElement lamp = PanelElements.LAMP.create();
         assertTrue(lamp.options().isEmpty());
         assertFalse(lamp.setOption("inverted", 1));
+    }
+
+    @Test
+    void optionKindsOfVersionTwo() {
+        PartOption text = PartOption.text("caption", Component.literal("Caption"), null, 12);
+        assertEquals("", text.text());
+        assertEquals(12, text.max(), "a text's longest length");
+        assertEquals(2, text.rows(), "box and Apply button");
+        assertTrue(text.takesText());
+        PartOption picture = PartOption.picture("picture", Component.literal("Picture"), "a:monitor/x", "monitor", true);
+        assertEquals("monitor", picture.source());
+        assertTrue(picture.allowsNone());
+        assertEquals(1, picture.rows());
+        assertTrue(PartOption.sound("s", Component.literal("S"), "", "block.bell", false).takesText());
+        assertFalse(PartOption.stepper("n", Component.literal("N"), 1, 0, 3, 1).takesText());
+        PartOption old = new PartOption("k", PartOption.Kind.TOGGLE, Component.literal("K"), 1, 0, 1, 1);
+        assertEquals("", old.text(), "API 1's constructor still works");
+
+        assertEquals("minecraft:monitor/x", PackMedia.clean("monitor/x", "fallback"));
+        assertEquals("fallback", PackMedia.clean("Not An Id!", "fallback"));
+        assertEquals("b", PackMedia.step(List.of("a", "b", "c"), "a", true));
+        assertEquals("c", PackMedia.step(List.of("a", "b", "c"), "a", false), "wraps round");
+        assertEquals("Test pattern", PackMedia.displayName("x:monitor/test_pattern").getString());
+    }
+
+    @Test
+    void textOptionsArriveAsText() {
+        PanelLayout layout = new PanelLayout();
+        Sign part = addSign(layout, 2, 2);
+        CompoundTag set = op(PanelEditOps.OP_SET_OPTION);
+        set.putUUID("Id", part.id());
+        set.putString("Key", "caption");
+        set.putString("Value", "Bridge");
+        assertTrue(PanelEditOps.applyToLayout(layout, set, registries, CostPayer.FREE));
+        assertEquals("Bridge", part.caption);
+        set.putString("Value", "far too long a caption");
+        assertFalse(PanelEditOps.applyToLayout(layout, set, registries, CostPayer.FREE), "the part checks its text");
+        assertEquals("Bridge", part.caption);
+
+        set.putString("Key", "picture");
+        set.putString("Value", "monitor/radar");
+        assertTrue(PanelEditOps.applyToLayout(layout, set, registries, CostPayer.FREE));
+        assertEquals("minecraft:monitor/radar", part.picture);
+    }
+
+    @Test
+    void aResizingOptionNeedsRoom() {
+        PanelLayout layout = new PanelLayout();
+        Sign part = addSign(layout, 2, 2);
+        Sign neighbour = addSign(layout, 6, 2);
+        CompoundTag set = op(PanelEditOps.OP_SET_OPTION);
+        set.putUUID("Id", part.id());
+        set.putString("Key", "size");
+        set.putInt("Value", 4);
+        assertTrue(PanelEditOps.applyToLayout(layout, set, registries, CostPayer.FREE));
+        assertEquals(4, part.width());
+        set.putInt("Value", 5);
+        assertFalse(PanelEditOps.applyToLayout(layout, set, registries, CostPayer.FREE), "the neighbour is in the way");
+        assertEquals(4, part.width());
+
+        CompoundTag move = op(PanelEditOps.OP_MOVE);
+        move.putUUID("Id", neighbour.id());
+        move.putFloat("X", PanelElement.AREA_MAX - 2);
+        move.putFloat("Y", 10);
+        assertTrue(PanelEditOps.applyToLayout(layout, move, registries, CostPayer.FREE));
+        set.putUUID("Id", neighbour.id());
+        set.putInt("Value", 6);
+        assertTrue(PanelEditOps.applyToLayout(layout, set, registries, CostPayer.FREE));
+        assertEquals(PanelElement.AREA_MAX - 6, neighbour.x(), 1e-4);
+    }
+
+    @Test
+    void extraLinksTakeTheSlotsAfterTheOwnPair() {
+        PanelLayout layout = new PanelLayout();
+        Sign part = addSign(layout, 2, 2);
+        CompoundTag set = op(PanelEditOps.OP_SET_FREQUENCY);
+        set.putUUID("Id", part.id());
+        set.putInt("Slot", 3);
+        set.put("Item", McCompat.saveStack(new ItemStack(Items.FEATHER), registries));
+        PanelEditOps.applyToLayout(layout, set, registries, CostPayer.FREE);
+        set.putInt("Slot", 4);
+        set.put("Item", McCompat.saveStack(new ItemStack(Items.INK_SAC), registries));
+        PanelEditOps.applyToLayout(layout, set, registries, CostPayer.FREE);
+        set.putInt("Slot", 0);
+        set.put("Item", McCompat.saveStack(new ItemStack(Items.STICK), registries));
+        PanelEditOps.applyToLayout(layout, set, registries, CostPayer.FREE);
+        set.putInt("Slot", 6);
+        PanelEditOps.applyToLayout(layout, set, registries, CostPayer.FREE);
+
+        assertTrue(part.links[0].first().isEmpty());
+        assertTrue(part.links[0].second().is(Items.FEATHER), "slot 3: second item of extra link 0");
+        assertTrue(part.links[1].first().is(Items.INK_SAC), "slot 4: first item of extra link 1");
+        assertTrue(part.frequency().first().is(Items.STICK), "slots 0 and 1 stay the part's own");
+        assertEquals("gui.create_controlling.link.own", part.linkName(0));
+        assertEquals("gui.create_controlling.link.extra", part.linkName(1));
+    }
+
+    @Test
+    void anAddOnPartCanPlayAnySound() {
+        PartSound bell = PartSound.of(SoundEvents.BELL_BLOCK, 0.5f, 1.2f);
+        assertEquals(SoundEvents.BELL_BLOCK, bell.event());
+        assertEquals(0.5f, bell.volume());
+        assertEquals(PartSound.Kind.LEVER.event(), PartSound.lever(true).event(), "the mod's own kinds are unchanged");
     }
 }

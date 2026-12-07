@@ -68,6 +68,8 @@ public class PanelBlockEntity extends BlockEntity {
 
     /** Live network connections, one per linkable element; server only. */
     private final Map<UUID, LinkPort> linkPorts = new HashMap<>();
+    private final java.util.List<LinkPort> inputPorts = new java.util.ArrayList<>();
+    private final Map<UUID, java.util.List<LinkPort>> sendingExtras = new HashMap<>();
 
     /** What carries this console when it is not a block in the world (a contraption); null for a placed console. */
     @org.jetbrains.annotations.Nullable
@@ -364,6 +366,9 @@ public class PanelBlockEntity extends BlockEntity {
     public void unloadLinkPorts() {
         linkPorts.values().forEach(LinkPort::remove);
         linkPorts.clear();
+        inputPorts.forEach(LinkPort::remove);
+        inputPorts.clear();
+        sendingExtras.clear();
         drivePorts.values().forEach(LinkPort::remove);
         drivePorts.clear();
         portsInitialized = false;
@@ -373,6 +378,9 @@ public class PanelBlockEntity extends BlockEntity {
         java.util.Set<UUID> wasLinked = new java.util.HashSet<>(linkPorts.keySet());
         linkPorts.values().forEach(LinkPort::remove);
         linkPorts.clear();
+        inputPorts.forEach(LinkPort::remove);
+        inputPorts.clear();
+        sendingExtras.clear();
         drivePorts.values().forEach(LinkPort::remove);
         drivePorts.clear();
         if (level == null || level.isClientSide || CCLink.PLATFORM == null)
@@ -394,6 +402,25 @@ public class PanelBlockEntity extends BlockEntity {
                     strength -> onStrengthReceived(element, strength),
                     this::linkAlive);
             linkPorts.put(element.id(), port);
+        }
+        for (PanelElement element : layout.elements()) {
+            for (int i = 0; i < Math.min(element.inputCount(), PanelElement.MAX_EXTRA_LINKS); i++) {
+                int index = i;
+                FrequencyPair frequency = element.inputFrequency(i);
+                if (frequency.isEmpty()) {
+                    element.receiveInput(i, 0);
+                    continue;
+                }
+                if (element.extraLinkSends(i)) {
+                    LinkPort sending = CCLink.PLATFORM.createPort(level, this::placeInWorld, frequency, false,
+                            () -> element.extraLinkStrength(index), strength -> { }, this::linkAlive);
+                    inputPorts.add(sending);
+                    sendingExtras.computeIfAbsent(element.id(), id -> new java.util.ArrayList<>()).add(sending);
+                    continue;
+                }
+                inputPorts.add(CCLink.PLATFORM.createPort(level, this::placeInWorld, frequency, true,
+                        () -> 0, strength -> element.receiveInput(index, strength), this::linkAlive));
+            }
         }
         // A receiver just unlinked forgets the network's last value: from now
         // on only a computer sets what it shows
@@ -419,6 +446,7 @@ public class PanelBlockEntity extends BlockEntity {
      */
     public void linkPositionChanged() {
         linkPorts.values().forEach(LinkPort::positionChanged);
+        inputPorts.forEach(LinkPort::positionChanged);
     }
 
     private void onStrengthReceived(PanelElement element, int strength) {
@@ -432,6 +460,9 @@ public class PanelBlockEntity extends BlockEntity {
         LinkPort port = linkPorts.get(elementId);
         if (port != null)
             port.notifyStrengthChanged();
+        java.util.List<LinkPort> extras = sendingExtras.get(elementId);
+        if (extras != null)
+            extras.forEach(LinkPort::notifyStrengthChanged);
     }
 
     // --- Server-side interaction --------------------------------------------
@@ -682,18 +713,40 @@ public class PanelBlockEntity extends BlockEntity {
         return !savedIntegrationData.getCompound(key).isEmpty();
     }
 
+    public void clientTick() {
+        java.util.function.Consumer<PanelBlockEntity> tick = dev.mccastle91.createcontrolling.client.CCClientHooks.CLIENT_TICK;
+        if (tick != null)
+            tick.accept(this);
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private ConsolePartWorld partWorld;
+
     /** Lets elements run timers (button pulses); registered by PanelBlock server-side only. */
     public void serverTick() {
         if (!portsInitialized)
             rebuildLinkPorts();
         boolean anyChanged = false;
+        partWorld = null;
         for (PanelElement element : layout.elements()) {
-            if (element.tick()) {
+            boolean changed = element.tick();
+            if (changed)
                 playSound(element, null); // a button coming back up
+            if (level != null) {
+                if (partWorld == null)
+                    partWorld = new ConsolePartWorld(level, placeInWorld(), getBlockState());
+                if (element.tickInWorld(partWorld)) {
+                    playSound(element, null);
+                    changed = true;
+                }
+            }
+            if (changed) {
                 notifyStrengthChanged(element.id());
                 signalMayHaveChanged(element);
                 anyChanged = true;
             }
+            if (element.takeUnsavedTick())
+                setChanged();
         }
         if (anyChanged)
             syncToClients();

@@ -1,6 +1,6 @@
 # Add-on API
 
-For mods that add their own components to consoles, or that read and work the consoles in a world. API version 1, first shipped in Create Controlling 0.2.8.
+For mods that add their own components to consoles, or that read and work the consoles in a world. API version 2; version 1 first shipped in Create Controlling 0.2.8, and add-ons written for it work unchanged.
 
 ## What is stable
 
@@ -135,6 +135,27 @@ The first is the palette button (58 px wide, so keep it short); the second is th
 
 A click sends the new value to the server, which calls `setOption(key, value)`. Clamp it there. A part that implements `ColorableElement` also gets the Color button.
 
+Three more kinds arrive as text, in `setTextOption(key, value)`; check the value there.
+
+- `PartOption.text(key, label, current, maxLength)`: a text box (`label` is its hint) with an Apply button, two rows.
+- `PartOption.picture(key, label, currentId, folder, allowsNone)`: steps through the textures under `textures/<folder>/` of every namespace. Stitch the folder into the block atlas yourself (a `directory` source in `assets/minecraft/atlases/blocks.json`).
+- `PartOption.sound(key, label, currentId, prefix, allowsNone)`: steps through the sound events whose path starts with `prefix`.
+
+`PackMedia.clean` checks an id's form; `PackMedia.displayName` gives the name the designer shows (lang key `gui.create_controlling.media.<namespace>.<path with dots>`, else the last word of the path).
+
+For an option that resizes the part, return the new size from `footprintFor(key, value)` and let `width()`/`depth()` follow. The console checks for room before it calls `setOption`.
+
+## Extra links
+
+Up to two frequencies besides the part's own: `inputCount()`, `inputFrequency`/`setInputFrequency` (save them in `saveOptions`), `extraLinkSends`/`extraLinkStrength` for one that sends, `receiveInput` for one that listens (note the value, act on it in `tick()`). The designer shows a pair of slots for each, named by `linkName`/`linkHint`. CC: Tweaked and cables only see the part's own signal.
+
+## Ticks and sounds
+
+- `tickInWorld(PartWorld world)` runs on the server after `tick()`: the console's position in the world (also on contraptions, Sable sub-levels and Valkyrien Skies ships), its face axes, vehicles nearby and who is aboard. Return true when the part changed.
+- `takeUnsavedTick()`: true once after a tick changed saved state.
+- `ConsoleClientApi.registerTicker(type, ticker)`: a client tick per part of that type.
+- `PartSound.of(event, volume, pitch)`: any sound event.
+
 ## Reading and working consoles
 
 ```java
@@ -150,9 +171,9 @@ ConsoleApi.addSignalListener((console, part, strength) -> { /* server only */ })
 
 `setSignal` works a control the way a hand would; on a lamp or meter it makes the console send on that part's frequency, or show the value directly if the part has none. `ConsoleApi.release(console)` ends that.
 
-## Not in version 1
+## Not in the API yet
 
-- Typed-text options and options with their own widgets.
+- Options with widgets of their own.
 - New casings and designer themes.
 - A dial window for add-on analog parts (hold-and-drag works; the optional popup window draws only the mod's own knobs, sliders and levers).
 - Costs from data packs.

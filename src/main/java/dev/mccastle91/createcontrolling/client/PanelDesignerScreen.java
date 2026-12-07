@@ -189,6 +189,10 @@ public class PanelDesignerScreen extends Screen {
     private final ThemedButton[] optionLess = new ThemedButton[OPTION_ROWS];
     private final ThemedButton[] optionMore = new ThemedButton[OPTION_ROWS];
     private int optionRowY;
+    private EditBox optionTextBox;
+    private ThemedButton optionTextApply;
+    @org.jetbrains.annotations.Nullable
+    private String optionTextKey;
 
     public PanelDesignerScreen(BlockPos panelPos) {
         super(Component.translatable("gui.create_controlling.designer"));
@@ -378,6 +382,13 @@ public class PanelDesignerScreen extends Screen {
             optionLess[i] = button(Component.literal("-"), b -> sendPartOption(row, false), sideX, rowY, 14);
             optionMore[i] = button(Component.literal("+"), b -> sendPartOption(row, true), sideX + COLUMN - 16, rowY, 14);
         }
+        optionTextBox = new EditBox(font, sideX + 4, optionRowY + 3, COLUMN - 2 - 8, 10, Component.empty());
+        optionTextBox.setBordered(false);
+        optionTextBox.visible = false;
+        addRenderableWidget(optionTextBox);
+        optionTextApply = button(Component.translatable("gui.create_controlling.apply"), b -> sendOptionText(),
+                sideX, optionRowY + 16, COLUMN - 2);
+        optionTextApply.visible = false;
         // the limits' caption takes the first row (see render), their slider the second
         limitSlider = addRenderableWidget(new RangeSlider(sideX, limitRowY + 16, AnalogElement.MAX_VALUE,
                 Component.translatable("gui.create_controlling.limits.tooltip"), this::sendLimit)
@@ -588,7 +599,7 @@ public class PanelDesignerScreen extends Screen {
     private void sendFrequency(int slot, ItemStack stack) {
         if (selected() == null || minecraft == null || minecraft.player == null)
             return;
-        if (slot == FILTER_SLOT && !dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement.acceptsFilter(stack))
+        if (isFilter(selected(), slot) && !dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement.acceptsFilter(stack))
             return;
         CompoundTag tag = op(PanelEditOps.OP_SET_FREQUENCY);
         tag.putInt("Slot", slot);
@@ -637,18 +648,54 @@ public class PanelDesignerScreen extends Screen {
         send(tag);
     }
 
+    private static int[] optionRows(List<PartOption> options) {
+        int[] rows = new int[OPTION_ROWS];
+        java.util.Arrays.fill(rows, -1);
+        int row = 0;
+        for (int i = 0; i < options.size() && row < OPTION_ROWS; i++) {
+            if (row + options.get(i).rows() > OPTION_ROWS)
+                break;
+            rows[row] = i;
+            row += options.get(i).rows();
+        }
+        return rows;
+    }
+
     /** A click on one of the rows a part's own options fill: flips a toggle, or steps a stepper down or up. */
     private void sendPartOption(int row, boolean up) {
         PanelElement element = selected();
         if (element == null)
             return;
         List<PartOption> options = element.options();
-        if (row >= options.size())
+        int index = row < OPTION_ROWS ? optionRows(options)[row] : -1;
+        if (index < 0)
             return;
-        PartOption option = options.get(row);
+        PartOption option = options.get(index);
+        if (option.kind() == PartOption.Kind.PICTURE || option.kind() == PartOption.Kind.SOUND) {
+            List<String> ids = new ArrayList<>();
+            if (option.allowsNone())
+                ids.add("");
+            ids.addAll(option.kind() == PartOption.Kind.PICTURE
+                    ? MediaLibrary.pictures(option.source()) : MediaLibrary.sounds(option.source()));
+            if (!ids.isEmpty()) {
+                String id = dev.mccastle91.createcontrolling.api.PackMedia.step(ids, option.text(), up);
+                sendOption(option.key(), tag -> tag.putString("Value", id));
+            }
+            return;
+        }
+        if (option.kind() == PartOption.Kind.TEXT)
+            return;
         int next = option.next(up);
         if (next != option.value())
             sendOption(option.key(), tag -> tag.putInt("Value", next));
+    }
+
+    private void sendOptionText() {
+        if (optionTextKey == null || optionTextBox == null || selected() == null)
+            return;
+        String key = optionTextKey, text = optionTextBox.getValue();
+        sendOption(key, tag -> tag.putString("Value", text));
+        optionTextBox.setFocused(false);
     }
 
     private void turnPalette(int by) {
@@ -856,8 +903,10 @@ public class PanelDesignerScreen extends Screen {
     }
 
     private int chooserSlotX(int slot) {
+        if (hasExtraLinks(selected()))
+            return chooserX() + 17 + (slot / 2) * 52 + (slot % 2) * 20;
         // an actor switch's filter slot stands a little apart from the frequency's two
-        return chooserX() + CHOOSER_WIDTH / 2 - 20 + slot * 22 + (slot == FILTER_SLOT ? 12 : 0);
+        return chooserX() + CHOOSER_WIDTH / 2 - 20 + slot * 22 + (isFilter(selected(), slot) ? 12 : 0);
     }
 
     // An actor switch has a third slot beside its frequency's two: the kind of actor it switches,
@@ -865,27 +914,52 @@ public class PanelDesignerScreen extends Screen {
     private static final int FILTER_SLOT = dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement.FILTER_SLOT;
 
     private static int slotCount(PanelElement element) {
-        return element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement ? 3 : 2;
+        if (element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement)
+            return 3;
+        return 2 + 2 * extraLinks(element);
     }
 
+    private static int extraLinks(@org.jetbrains.annotations.Nullable PanelElement element) {
+        return element == null ? 0 : Math.max(0, Math.min(element.inputCount(), PanelElement.MAX_EXTRA_LINKS));
+    }
+
+    private static boolean hasExtraLinks(@org.jetbrains.annotations.Nullable PanelElement element) {
+        return extraLinks(element) > 0;
+    }
+
+    private static boolean isFilter(@org.jetbrains.annotations.Nullable PanelElement element, int slot) {
+        return slot == FILTER_SLOT && element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement;
+    }
+
+    private static final int LINK_PAIR = 40;
+
     private int sideSlotX(int slot) {
-        return slot == FILTER_SLOT ? sideX + COLUMN - 2 - 18 : sideX + slot * 22;
+        if (hasExtraLinks(selected()))
+            return sideX + (slot / 2) * LINK_PAIR + (slot % 2) * 19;
+        return isFilter(selected(), slot) ? sideX + COLUMN - 2 - 18 : sideX + slot * 22;
     }
 
     private static ItemStack slotStack(PanelElement element, int slot) {
-        if (slot == FILTER_SLOT)
-            return element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement actors ? actors.filter() : ItemStack.EMPTY;
+        if (isFilter(element, slot))
+            return ((dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement) element).filter();
+        if (slot >= 2) {
+            dev.mccastle91.createcontrolling.panel.FrequencyPair link = element.inputFrequency((slot - 2) / 2);
+            return slot % 2 == 0 ? link.first() : link.second();
+        }
         return slot == 0 ? element.frequency().first() : element.frequency().second();
     }
 
     /** Whether a slot would take the item being dragged: a frequency takes anything, the filter only actors. */
-    private static boolean slotTakes(int slot, ItemStack stack) {
-        return slot != FILTER_SLOT || dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement.acceptsFilter(stack);
+    private static boolean slotTakes(PanelElement element, int slot, ItemStack stack) {
+        return !isFilter(element, slot) || dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement.acceptsFilter(stack);
     }
 
-    private static Component slotHint(int slot) {
-        return Component.translatable(slot == FILTER_SLOT
-                ? "gui.create_controlling.actor_slot_hint" : "gui.create_controlling.frequency_slot_hint");
+    private static Component slotHint(PanelElement element, int slot) {
+        if (isFilter(element, slot))
+            return Component.translatable("gui.create_controlling.actor_slot_hint");
+        if (hasExtraLinks(element))
+            return Component.translatable(element.linkHint(slot / 2));
+        return Component.translatable("gui.create_controlling.frequency_slot_hint");
     }
 
     /** The chooser's frequency slot under the mouse, or -1. */
@@ -1017,7 +1091,7 @@ public class PanelDesignerScreen extends Screen {
         if (choosing) {
             // dropping a carried item on a frequency slot sets it; anywhere else lets it go
             int slot = chooserSlotAt(mouseX, mouseY);
-            if (button == 0 && slot >= 0 && !carried.isEmpty() && slotTakes(slot, carried))
+            if (button == 0 && slot >= 0 && !carried.isEmpty() && slotTakes(selected(), slot, carried))
                 sendFrequency(slot, carried);
             carried = ItemStack.EMPTY;
             return true;
@@ -1080,6 +1154,10 @@ public class PanelDesignerScreen extends Screen {
         }
         if (choosing && keyCode == 256) { // ESC closes the chooser first
             closeChooser();
+            return true;
+        }
+        if (optionTextBox != null && optionTextBox.visible && optionTextBox.isFocused() && (keyCode == 257 || keyCode == 335)) {
+            sendOptionText();
             return true;
         }
         if (nameBox != null && nameBox.visible && nameBox.isFocused() && (keyCode == 257 || keyCode == 335)) {
@@ -1156,6 +1234,8 @@ public class PanelDesignerScreen extends Screen {
         ConsoleGui.window(graphics, font, theme, title, windowX, windowY, WINDOW_WIDTH, WINDOW_HEIGHT);
         if ((labelTextBox != null && labelTextBox.visible) || (nameBox != null && nameBox.visible))
             ConsoleGui.field(graphics, theme, sideX, fieldY, COLUMN - 2, 14);
+        if (optionTextBox != null && optionTextBox.visible)
+            ConsoleGui.field(graphics, theme, sideX, optionTextBox.getY() - 3, COLUMN - 2, 14);
         for (Renderable widget : renderables)
             widget.render(graphics, mouseX, mouseY, partialTick);
         PanelLayout layout = layout();
@@ -1173,16 +1253,24 @@ public class PanelDesignerScreen extends Screen {
             if (element instanceof ButtonElement button)
                 header += "  " + button.pulseTicks() + "t";
             drawFitted(graphics, header, sideX, infoY + 5, COLUMN - 2 - ThemedButton.ICON_SIZE - 3, StyleColor.TEXT.argb());
-            if (hasFrequency(element)) {
+            if (hasExtraLinks(element)) {
+                for (int pair = 0; pair <= extraLinks(element); pair++)
+                    drawFitted(graphics, Component.translatable(element.linkName(pair)).getString(),
+                            sideSlotX(pair * 2), freqLabelY, LINK_PAIR - 2, theme.accent);
+                renderFrequencySlots(graphics, element, mouseX, mouseY);
+            } else if (hasFrequency(element)) {
                 graphics.drawString(font, Component.translatable("gui.create_controlling.frequency_slots"),
                         sideX, freqLabelY, theme.accent);
                 renderFrequencySlots(graphics, element, mouseX, mouseY);
             }
             List<PartOption> options = element.options();
-            for (int row = 0; row < OPTION_ROWS && row < options.size(); row++)
-                if (options.get(row).kind() == PartOption.Kind.STEPPER)
-                    ConsoleGui.centeredFitted(graphics, font, options.get(row).label(), sideX + (COLUMN - 2) / 2,
+            int[] rows = optionRows(options);
+            for (int row = 0; row < OPTION_ROWS; row++) {
+                PartOption.Kind kind = rows[row] < 0 ? null : options.get(rows[row]).kind();
+                if (kind == PartOption.Kind.STEPPER || kind == PartOption.Kind.PICTURE || kind == PartOption.Kind.SOUND)
+                    ConsoleGui.centeredFitted(graphics, font, options.get(rows[row]).label(), sideX + (COLUMN - 2) / 2,
                             optionRowY + row * 16 + 3, STEPPER_ROOM, StyleColor.TEXT.argb());
+            }
             if (element instanceof ColorableElement || element instanceof LabelElement
                     || element instanceof ReadoutElement || !options.isEmpty())
                 graphics.drawString(font, Component.translatable("gui.create_controlling.options"),
@@ -1380,12 +1468,20 @@ public class PanelDesignerScreen extends Screen {
         palette.forEach(w -> w.visible = true);
         paletteNav.forEach(w -> w.visible = true);
         List<PartOption> options = element == null ? List.of() : element.options();
+        int[] rows = optionRows(options);
+        PartOption textOption = null;
+        int textRow = -1;
         for (int i = 0; i < OPTION_ROWS; i++) {
             if (optionToggle[i] == null)
                 continue;
-            PartOption option = i < options.size() ? options.get(i) : null;
+            PartOption option = rows[i] >= 0 ? options.get(rows[i]) : null;
+            if (option != null && option.kind() == PartOption.Kind.TEXT && textOption == null) {
+                textOption = option;
+                textRow = i;
+            }
+            boolean media = option != null && (option.kind() == PartOption.Kind.PICTURE || option.kind() == PartOption.Kind.SOUND);
             boolean toggle = option != null && option.kind() == PartOption.Kind.TOGGLE;
-            boolean stepper = option != null && option.kind() == PartOption.Kind.STEPPER;
+            boolean stepper = option != null && option.kind() == PartOption.Kind.STEPPER || media;
             optionToggle[i].visible = toggle;
             optionLess[i].visible = stepper;
             optionMore[i].visible = stepper;
@@ -1394,8 +1490,26 @@ public class PanelDesignerScreen extends Screen {
                 optionToggle[i].setGreen(option.value() != 0);
             }
             if (stepper) {
-                optionLess[i].active = option.value() > option.min();
-                optionMore[i].active = option.value() < option.max();
+                optionLess[i].active = media || option.value() > option.min();
+                optionMore[i].active = media || option.value() < option.max();
+            }
+        }
+        if (optionTextBox != null) {
+            boolean shown = textOption != null;
+            optionTextBox.visible = shown;
+            optionTextApply.visible = shown;
+            if (shown) {
+                optionTextBox.setY(optionRowY + textRow * 16 + 3);
+                optionTextApply.setY(optionRowY + (textRow + 1) * 16);
+                optionTextBox.setMaxLength(textOption.max());
+                optionTextBox.setHint(textOption.label());
+                if (!textOption.key().equals(optionTextKey) || !optionTextBox.isFocused())
+                    if (!optionTextBox.getValue().equals(textOption.text()))
+                        optionTextBox.setValue(textOption.text());
+                optionTextKey = textOption.key();
+            } else {
+                optionTextKey = null;
+                optionTextBox.setFocused(false);
             }
         }
         boolean isLabel = element instanceof LabelElement;
@@ -1536,8 +1650,8 @@ public class PanelDesignerScreen extends Screen {
 
     /** A frequency slot: an item slot ringed in its link colour, brighter while lit. */
     private void frequencySlot(GuiGraphics graphics, int x, int y, int slot, boolean lit, ItemStack stack) {
-        StyleColor ring = slot == FILTER_SLOT ? (lit ? StyleColor.PART_GAUGE_ACTIVE : StyleColor.PART_GAUGE)
-                : (lit ? FREQ_COLORS_LIT : FREQ_COLORS)[slot];
+        StyleColor ring = isFilter(selected(), slot) ? (lit ? StyleColor.PART_GAUGE_ACTIVE : StyleColor.PART_GAUGE)
+                : (lit ? FREQ_COLORS_LIT : FREQ_COLORS)[slot % 2];
         graphics.fill(x, y, x + 18, y + 18, ring.argb());
         ConsoleGui.slot(graphics, theme(), x + 1, y + 1, 16);
         if (!stack.isEmpty())
@@ -1545,7 +1659,7 @@ public class PanelDesignerScreen extends Screen {
     }
 
     private void renderFrequencySlots(GuiGraphics graphics, PanelElement element, int mouseX, int mouseY) {
-        if (slotCount(element) > FILTER_SLOT) {
+        if (element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement) {
             Component actors = Component.translatable("gui.create_controlling.actor_slot");
             graphics.drawString(font, actors, sideX + COLUMN - 2 - font.width(actors), freqLabelY, theme().accent);
         }
@@ -1557,8 +1671,8 @@ public class PanelDesignerScreen extends Screen {
             if (hovered && colorTarget == null) {
                 if (!stack.isEmpty())
                     graphics.renderTooltip(font, stack, mouseX, mouseY);
-                else if (slot == FILTER_SLOT)
-                    graphics.renderTooltip(font, slotHint(slot), mouseX, mouseY);
+                else if (isFilter(element, slot) || hasExtraLinks(element))
+                    graphics.renderTooltip(font, slotHint(element, slot), mouseX, mouseY);
             }
         }
     }
@@ -1583,7 +1697,7 @@ public class PanelDesignerScreen extends Screen {
         for (int slot = 0; slot < slotCount(element); slot++) {
             int x = chooserSlotX(slot), y = oy + CHOOSER_SLOTS_Y;
             ItemStack stack = slotStack(element, slot);
-            boolean takes = dragging && slotTakes(slot, carried);
+            boolean takes = dragging && slotTakes(selected(), slot, carried);
             frequencySlot(graphics, x, y, slot, takes || !dragging && slot == hoveredSlot, stack);
             if (takes && slot == hoveredSlot)
                 graphics.fill(x + 1, y + 1, x + 17, y + 17, StyleColor.SLOT_DROP.argb());
@@ -1618,7 +1732,7 @@ public class PanelDesignerScreen extends Screen {
         } else if (hoveredSlot >= 0) {
             ItemStack stack = slotStack(element, hoveredSlot);
             if (stack.isEmpty())
-                graphics.renderTooltip(font, slotHint(hoveredSlot), mouseX, mouseY);
+                graphics.renderTooltip(font, slotHint(element, hoveredSlot), mouseX, mouseY);
             else
                 graphics.renderTooltip(font, stack, mouseX, mouseY);
         } else if (overDoneButton(mouseX, mouseY)) {
