@@ -21,7 +21,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 /** The mod's packets, behind one API so callers don't see loader networking. */
 public final class CCNetwork {
 
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
 
     private CCNetwork() {
     }
@@ -47,6 +47,11 @@ public final class CCNetwork {
                     if (context.player() instanceof ServerPlayer player)
                         payload.handle(player);
                 }));
+        event.registrar(VERSION).playToServer(PartLeftClickPayload.TYPE, PartLeftClickPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player)
+                        payload.handle(player);
+                }));
         event.registrar(VERSION).playToServer(ContraptionValuePayload.TYPE, ContraptionValuePayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player)
@@ -65,6 +70,10 @@ public final class CCNetwork {
     }
 
     public static void sendToServer(ContraptionValuePayload payload) {
+        PacketDistributor.sendToServer(payload);
+    }
+
+    public static void sendToServer(PartLeftClickPayload payload) {
         PacketDistributor.sendToServer(payload);
     }
 
@@ -135,6 +144,15 @@ public final class CCNetwork {
                         payload.handle(player);
                 })
                 .add();
+        CHANNEL.messageBuilder(PartLeftClickPayload.class, 6, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(PartLeftClickPayload::write)
+                .decoder(PartLeftClickPayload::read)
+                .consumerMainThread((payload, context) -> {
+                    ServerPlayer player = context.get().getSender();
+                    if (player != null)
+                        payload.handle(player);
+                })
+                .add();
     }
 
     public static void sendToServer(WireSinkPayload payload) {
@@ -150,6 +168,10 @@ public final class CCNetwork {
     }
 
     public static void sendToServer(ContraptionValuePayload payload) {
+        CHANNEL.sendToServer(payload);
+    }
+
+    public static void sendToServer(PartLeftClickPayload payload) {
         CHANNEL.sendToServer(payload);
     }
 

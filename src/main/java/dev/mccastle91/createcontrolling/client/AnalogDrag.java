@@ -4,18 +4,15 @@ import dev.mccastle91.createcontrolling.compat.create.CopycatConsoleBlock;
 import dev.mccastle91.createcontrolling.config.CCConfig;
 import dev.mccastle91.createcontrolling.item.PanelBlueprintItem;
 import dev.mccastle91.createcontrolling.panel.ConsoleCasing;
-import dev.mccastle91.createcontrolling.panel.ConsolePicker;
+import dev.mccastle91.createcontrolling.panel.element.PanelElement;
 import dev.mccastle91.createcontrolling.panel.PanelBlock;
-import dev.mccastle91.createcontrolling.panel.PanelBlockEntity;
 import dev.mccastle91.createcontrolling.panel.element.AnalogElement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 //? if neoforge {
 import net.neoforged.neoforge.client.event.InputEvent;
 //?} else {
@@ -57,13 +54,7 @@ public final class AnalogDrag {
         if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK)
             return null;
         BlockPos pos = hit.getBlockPos();
-        BlockState state = mc.level.getBlockState(pos);
-        if (!(state.getBlock() instanceof PanelBlock) || !(mc.level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
-            return null;
-        Vec3 origin = Vec3.atLowerCornerOf(pos);
-        Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(mc.level, pos, mc.player).subtract(origin);
-        Vec3 direction = dev.mccastle91.createcontrolling.util.BlockSpace.point(mc.level, pos, hit.getLocation()).subtract(origin).subtract(eye);
-        var pick = ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction);
+        var pick = PanelBlock.pickAt(mc.level, pos, mc.player, hit.getLocation(), PanelElement::takesClicks);
         if (pick.isEmpty() || !(pick.get().element() instanceof AnalogElement analog))
             return null;
         return new Aim(pos, analog);

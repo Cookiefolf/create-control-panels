@@ -252,7 +252,7 @@ public final class ContraptionConsoles {
             return true;
         }
         CCNetwork.sendToServer(new ContraptionClickPayload(aim.entity().getId(), aim.localPos(), element.id(),
-                aim.pick().zone(), aim.pick().localX(), aim.pick().localY(), sneaking));
+                aim.pick().zone(), aim.pick().localX(), aim.pick().localY(), sneaking, false));
         return true;
     }
 

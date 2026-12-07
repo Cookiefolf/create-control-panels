@@ -233,6 +233,10 @@ public abstract class PanelElement {
         return click(localX, localY, sneaking);
     }
 
+    public boolean leftClick(int zone, float localX, float localY) {
+        return click(zone, localX, localY, false);
+    }
+
     /** Scroll adjustment (sneak + mouse wheel). Returns true if state changed. */
     public boolean scroll(int delta) {
         return false;

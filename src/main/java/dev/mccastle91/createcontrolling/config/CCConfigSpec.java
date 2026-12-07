@@ -29,6 +29,12 @@ public final class CCConfigSpec {
                     "false: picks the console up, as on any Create block.",
                     "true: opens the Console Designer instead (break the console to pick it up; it keeps its design).")
             .define("sneakWrenchOpensDesigner", false);
+    private static final Supplier<Boolean> LEFT_CLICK_OPERATES = BUILDER
+            .comment("What a left click (attack) on a console part does.",
+                    "true: it works the part (a button is pressed, a switch flipped, a knob, slider or analog lever",
+                    "  steps one down); the console is only broken on its bare face or with a pickaxe or wrench in hand.",
+                    "false: a left click breaks the console wherever it lands, as before.")
+            .define("leftClickOperatesParts", true);
 
     // Built last: static initializers run in declaration order
     //? if neoforge {
@@ -45,5 +51,6 @@ public final class CCConfigSpec {
         CCConfig.maxPulseTicks = MAX_PULSE_TICKS.get();
         CCConfig.componentsCostMaterials = COMPONENTS_COST.get();
         CCConfig.sneakWrenchOpensDesigner = SNEAK_WRENCH_DESIGNER.get();
+        CCConfig.leftClickOperatesParts = LEFT_CLICK_OPERATES.get();
     }
 }

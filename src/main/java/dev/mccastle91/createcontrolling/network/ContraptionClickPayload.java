@@ -14,7 +14,7 @@ import java.util.UUID;
  */
 //? if neoforge {
 public record ContraptionClickPayload(int entityId, BlockPos localPos, UUID elementId, int zone,
-                                      float localX, float localY, boolean sneaking)
+                                      float localX, float localY, boolean sneaking, boolean left)
         implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
 
     public static final Type<ContraptionClickPayload> TYPE = new Type<>(dev.mccastle91.createcontrolling.util.McCompat.id(
@@ -29,7 +29,7 @@ public record ContraptionClickPayload(int entityId, BlockPos localPos, UUID elem
     }
 //?} else {
 /*public record ContraptionClickPayload(int entityId, BlockPos localPos, UUID elementId, int zone,
-                                      float localX, float localY, boolean sneaking) {
+                                      float localX, float localY, boolean sneaking, boolean left) {
 *///?}
 
     public void write(FriendlyByteBuf buf) {
@@ -40,15 +40,16 @@ public record ContraptionClickPayload(int entityId, BlockPos localPos, UUID elem
         buf.writeFloat(localX);
         buf.writeFloat(localY);
         buf.writeBoolean(sneaking);
+        buf.writeBoolean(left);
     }
 
     public static ContraptionClickPayload read(FriendlyByteBuf buf) {
         return new ContraptionClickPayload(buf.readVarInt(), buf.readBlockPos(), buf.readUUID(), buf.readVarInt(),
-                buf.readFloat(), buf.readFloat(), buf.readBoolean());
+                buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readBoolean());
     }
 
     /** Runs on the server thread. */
     public void handle(ServerPlayer player) {
-        MovingConsole.click(player, entityId, localPos, elementId, zone, localX, localY, sneaking);
+        MovingConsole.click(player, entityId, localPos, elementId, zone, localX, localY, sneaking, left);
     }
 }

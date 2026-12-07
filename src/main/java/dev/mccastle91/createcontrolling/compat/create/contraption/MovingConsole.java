@@ -7,6 +7,7 @@ import dev.mccastle91.createcontrolling.network.CCNetwork;
 import dev.mccastle91.createcontrolling.network.ContraptionSyncPayload;
 import dev.mccastle91.createcontrolling.panel.ConsoleHost;
 import dev.mccastle91.createcontrolling.panel.PanelBlock;
+import dev.mccastle91.createcontrolling.panel.LeftClicks;
 import dev.mccastle91.createcontrolling.panel.PanelBlockEntity;
 import dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement;
 import dev.mccastle91.createcontrolling.panel.element.AnalogElement;
@@ -153,6 +154,13 @@ public final class MovingConsole implements ConsoleHost {
      */
     public static void click(Player player, int entityId, BlockPos localPos, UUID elementId, int zone,
                              float localX, float localY, boolean sneaking) {
+        click(player, entityId, localPos, elementId, zone, localX, localY, sneaking, false);
+    }
+
+    public static void click(Player player, int entityId, BlockPos localPos, UUID elementId, int zone,
+                             float localX, float localY, boolean sneaking, boolean left) {
+        if (left && !LeftClicks.worksParts(player))
+            return;
         MovingConsole moving = reached(player, entityId, localPos);
         if (moving == null || Float.isNaN(localX) || Float.isNaN(localY))
             return;
@@ -164,8 +172,9 @@ public final class MovingConsole implements ConsoleHost {
             moving.parts.pressFloor(moving.context, moving.console, selector);
             return;
         }
-        boolean worked = moving.console.clickElement(elementId, zone,
-                Math.max(0, Math.min(element.width(), localX)), Math.max(0, Math.min(element.depth(), localY)), sneaking);
+        float x = Math.max(0, Math.min(element.width(), localX)), y = Math.max(0, Math.min(element.depth(), localY));
+        boolean worked = left ? moving.console.leftClickElement(elementId, zone, x, y)
+                : moving.console.clickElement(elementId, zone, x, y, sneaking);
         if (worked && element instanceof FloorButtonElement button)
             RidingParts.callFloor(moving.context, button.floor());
     }

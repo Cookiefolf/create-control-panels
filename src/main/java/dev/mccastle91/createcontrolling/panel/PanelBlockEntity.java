@@ -453,6 +453,14 @@ public class PanelBlockEntity extends BlockEntity {
         return true;
     }
 
+    public boolean leftClickElement(UUID elementId, int zone, float localX, float localY) {
+        PanelElement element = layout.elementById(elementId).orElse(null);
+        if (element == null || !element.takesClicks() || !element.leftClick(zone, localX, localY))
+            return false;
+        onElementStateChanged(element);
+        return true;
+    }
+
     /**
      * A hand setting a knob or slider straight to a value. Returns true if it
      * moved. {@code actor}, if given, isn't sent the sound: a player dragging

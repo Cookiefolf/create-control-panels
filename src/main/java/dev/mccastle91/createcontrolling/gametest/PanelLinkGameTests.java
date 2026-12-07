@@ -17,6 +17,7 @@ import dev.mccastle91.createcontrolling.panel.FrequencyPair;
 import dev.mccastle91.createcontrolling.panel.PanelBlock;
 import dev.mccastle91.createcontrolling.panel.PanelBlockEntity;
 import dev.mccastle91.createcontrolling.panel.CostPayer;
+import dev.mccastle91.createcontrolling.panel.LeftClicks;
 import dev.mccastle91.createcontrolling.panel.PanelEditOps;
 import dev.mccastle91.createcontrolling.panel.PanelFaceGeometry;
 import dev.mccastle91.createcontrolling.panel.element.ButtonElement;
@@ -602,6 +603,88 @@ public class PanelLinkGameTests {
                                 + knob.value() + " createLink=" + received);
                 })
                 .thenSucceed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void leftClickWorksPartsAndLeavesTheFaceToBreaking(GameTestHelper helper) {
+        dev.mccastle91.createcontrolling.panel.element.SwitchElement toggle = PanelElements.TOGGLE_SWITCH.create();
+        toggle.setPos(2, 6);
+        KnobElement knob = PanelElements.KNOB.create();
+        knob.setPos(7, 6);
+        knob.setValue(5);
+        LampElement lamp = PanelElements.LAMP.create();
+        lamp.setPos(12, 6);
+        PanelBlockEntity panel = placePanelWith(helper, toggle);
+        panel.getLayout().addElement(knob);
+        panel.getLayout().addElement(lamp);
+        panel.markLayoutChanged();
+
+        BlockPos abs = helper.absolutePos(PANEL_POS);
+        Vec3 origin = Vec3.atLowerCornerOf(abs);
+        PanelFaceGeometry face = PanelFaceGeometry.of(panel.getBlockState(), panel.shape());
+        //? if >=1.21 {
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        //?} else {
+        /*var player = helper.makeMockPlayer();
+        *///?}
+        player.setPos(origin.x + 0.5, origin.y + 0.3, origin.z + 2.0);
+        var level = helper.getLevel();
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+
+        assertLeftPick(LeftClicks.partUnder(level, abs, player, origin.add(face.point(3, 7.5, toggle.height()))), toggle, "the switch");
+        assertLeftPick(LeftClicks.partUnder(level, abs, player, origin.add(face.point(9, 8, knob.height()))), knob, "the knob");
+        assertLeftPick(LeftClicks.partUnder(level, abs, player, origin.add(face.point(13, 7, lamp.height()))), lamp, "the lamp");
+        if (LeftClicks.partUnder(level, abs, player, origin.add(face.point(8, 13, 0))).isPresent())
+            throw new GameTestAssertException("A left click on the bare face should be left to breaking the console");
+
+        if (!LeftClicks.click(player, abs, toggle.id(), 0, 1, 1) || !toggle.isOn())
+            throw new GameTestAssertException("A left click should flip the switch on");
+        if (!LeftClicks.click(player, abs, knob.id(), 0, 2, 2) || knob.value() != 4)
+            throw new GameTestAssertException("A left click should step the knob from 5 down to 4, got " + knob.value());
+        if (LeftClicks.click(player, abs, lamp.id(), 0, 1, 1))
+            throw new GameTestAssertException("A left click should not work a lamp");
+
+        if (LeftClicks.leavesClickToBlock(ItemStack.EMPTY))
+            throw new GameTestAssertException("An empty hand should work parts");
+        if (!LeftClicks.leavesClickToBlock(new ItemStack(Items.IRON_PICKAXE)))
+            throw new GameTestAssertException("A pickaxe should break the console");
+        if (!LeftClicks.leavesClickToBlock(com.simibubi.create.AllItems.WRENCH.asStack()))
+            throw new GameTestAssertException("Create's wrench should break the console");
+        ItemStack clipboard = AllBlocks.CLIPBOARD.asStack();
+        if (LeftClicks.leavesClickToBlock(clipboard))
+            throw new GameTestAssertException("An empty clipboard should work parts");
+        dev.mccastle91.createcontrolling.compat.create.ClipboardFrequencies.copy(clipboard, toggle, level.registryAccess());
+        if (!LeftClicks.leavesClickToBlock(clipboard))
+            throw new GameTestAssertException("A clipboard holding a frequency should paste it, not work the part");
+
+        player.setItemInHand(hand, new ItemStack(Items.DIAMOND_PICKAXE));
+        if (LeftClicks.click(player, abs, knob.id(), 0, 2, 2) || knob.value() != 4)
+            throw new GameTestAssertException("The server should not work a part for a player holding a pickaxe");
+        player.setItemInHand(hand, ItemStack.EMPTY);
+
+        player.setPos(origin.x + 0.5, origin.y, origin.z + 12);
+        if (LeftClicks.click(player, abs, knob.id(), 0, 2, 2) || knob.value() != 4)
+            throw new GameTestAssertException("The server should not work a part out of the player's reach");
+        player.setPos(origin.x + 0.5, origin.y + 0.3, origin.z + 2.0);
+
+        boolean option = dev.mccastle91.createcontrolling.config.CCConfig.leftClickOperatesParts;
+        try {
+            dev.mccastle91.createcontrolling.config.CCConfig.leftClickOperatesParts = false;
+            if (LeftClicks.click(player, abs, knob.id(), 0, 2, 2) || knob.value() != 4)
+                throw new GameTestAssertException("With leftClickOperatesParts off a left click should not work parts");
+        } finally {
+            dev.mccastle91.createcontrolling.config.CCConfig.leftClickOperatesParts = option;
+        }
+        if (!LeftClicks.click(player, abs, knob.id(), 0, 2, 2) || knob.value() != 3)
+            throw new GameTestAssertException("A second left click should step the knob down to 3, got " + knob.value());
+        helper.succeed();
+    }
+
+    private static void assertLeftPick(java.util.Optional<dev.mccastle91.createcontrolling.panel.ConsolePicker.Pick> pick,
+                                       PanelElement expected, String what) {
+        if (pick.isEmpty() || pick.get().element() != expected)
+            throw new GameTestAssertException("A left click aimed at " + what + " picked "
+                    + pick.map(p -> p.element().type().id()).orElse("nothing"));
     }
 
     /**

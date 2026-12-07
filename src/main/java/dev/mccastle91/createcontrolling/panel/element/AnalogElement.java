@@ -144,6 +144,11 @@ public abstract class AnalogElement extends PanelElement implements ColorableEle
         return turnTo(value + (sneaking ? -1 : 1));
     }
 
+    @Override
+    public boolean leftClick(int zone, float localX, float localY) {
+        return turnTo(value - 1);
+    }
+
     /** Sneak-clicking an analog control steps it back rather than opening the designer. */
     @Override
     public boolean takesSneakClicks() {

@@ -136,6 +136,11 @@ public class ContraptionGameTests {
                     // a drag sets a knob outright, a sneak-scroll steps it
                     MovingConsole.setValue(player, entity.getId(), local, knob.id(), 7, false);
                     MovingConsole.setValue(player, entity.getId(), local, knob.id(), 1, true);
+                    MovingConsole.click(player, entity.getId(), local, knob.id(), 0, 1f, 1f, false, true);
+                    if (!(MovingConsole.at(entity, local).console().getLayout().elementById(knob.id()).orElseThrow()
+                            instanceof KnobElement leftClicked) || leftClicked.value() != 7)
+                        throw new GameTestAssertException("A left click on the knob on the elevator should step it down to 7");
+                    MovingConsole.setValue(player, entity.getId(), local, knob.id(), 1, true);
                     PanelBlockEntity riding = MovingConsole.at(entity, local).console();
                     if (!(riding.getLayout().elementById(knob.id()).orElseThrow() instanceof KnobElement turned)
                             || turned.value() != 8)

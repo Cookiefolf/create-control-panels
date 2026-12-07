@@ -382,16 +382,22 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         return true;
     }
 
+    public static Optional<ConsolePicker.Pick> pickAt(Level level, BlockPos pos, Player player, Vec3 hit,
+                                                      java.util.function.Predicate<dev.mccastle91.createcontrolling.panel.element.PanelElement> pickable) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof PanelBlock) || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+            return Optional.empty();
+        Vec3 origin = Vec3.atLowerCornerOf(pos);
+        // on a physics vehicle the console is in a space of its own; the eye and the hit have to be in it
+        Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(level, pos, player).subtract(origin);
+        Vec3 direction = dev.mccastle91.createcontrolling.util.BlockSpace.point(level, pos, hit).subtract(origin).subtract(eye);
+        return ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction, pickable);
+    }
+
     private InteractionResult interact(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         boolean sneaking = player.isShiftKeyDown();
-        Optional<ConsolePicker.Pick> pick = Optional.empty();
-        if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
-            Vec3 origin = Vec3.atLowerCornerOf(pos);
-            // on a physics vehicle the console is in a space of its own; the eye and the hit have to be in it
-            Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(level, pos, player).subtract(origin);
-            Vec3 direction = dev.mccastle91.createcontrolling.util.BlockSpace.point(level, pos, hitResult.getLocation()).subtract(origin).subtract(eye);
-            pick = ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction);
-        }
+        Optional<ConsolePicker.Pick> pick = pickAt(level, pos, player, hitResult.getLocation(),
+                dev.mccastle91.createcontrolling.panel.element.PanelElement::takesClicks);
 
         // Edit mode: sneak-use opens the designer (client screen), unless the
         // crosshair is on a component that takes sneak-clicks (knobs, sliders, guarded switches)

@@ -71,6 +71,7 @@ public final class CreateControllingClient {
         //? if neoforge {
         NeoForge.EVENT_BUS.addListener(CreateControllingClient::onMouseScroll);
         NeoForge.EVENT_BUS.addListener(AnalogDrag::onUseKey);
+        NeoForge.EVENT_BUS.addListener(LeftClickParts::onAttackKey);
         NeoForge.EVENT_BUS.addListener(CreateControllingClient::onHighlight);
         NeoForge.EVENT_BUS.addListener(ContraptionConsoles::onRenderStage);
         NeoForge.EVENT_BUS.addListener(CreateControllingClient::onPlaySound);
@@ -78,6 +79,7 @@ public final class CreateControllingClient {
         /*MinecraftForge.EVENT_BUS.addListener(CreateControllingClient::onPlaySound);
         MinecraftForge.EVENT_BUS.addListener(CreateControllingClient::onMouseScroll);
         MinecraftForge.EVENT_BUS.addListener(AnalogDrag::onUseKey);
+        MinecraftForge.EVENT_BUS.addListener(LeftClickParts::onAttackKey);
         MinecraftForge.EVENT_BUS.addListener(CreateControllingClient::onHighlight);
         MinecraftForge.EVENT_BUS.addListener(ContraptionConsoles::onRenderStage);
         *///?}

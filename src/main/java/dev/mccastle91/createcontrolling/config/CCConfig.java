@@ -12,6 +12,7 @@ public final class CCConfig {
     public static boolean componentsCostMaterials = true;
     /** Sneak + wrench opens the designer instead of picking the console up. */
     public static boolean sneakWrenchOpensDesigner = false;
+    public static boolean leftClickOperatesParts = true;
 
     /** Client: holding right-click on a knob or slider opens a dial window instead of dragging in place. */
     public static boolean analogPopup = false;
