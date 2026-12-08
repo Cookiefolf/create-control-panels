@@ -45,6 +45,11 @@ public abstract class AnalogElement extends PanelElement implements ColorableEle
     }
 
     @Override
+    public boolean invertible() {
+        return true;
+    }
+
+    @Override
     public boolean scroll(int delta) {
         return turnTo(value + delta);
     }

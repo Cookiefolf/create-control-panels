@@ -78,6 +78,8 @@ public final class ComponentCosts {
         cost(PanelElements.BUTTON, "#minecraft:wooden_buttons", 1, "minecraft:glowstone_dust", 1);
         cost(PanelElements.LATCHING_BUTTON, "minecraft:lever", 1, "minecraft:glowstone_dust", 1);
         cost(PanelElements.LARGE_BUTTON, "#minecraft:wooden_pressure_plates", 1, "minecraft:glowstone_dust", 1);
+        cost(PanelElements.LARGE_LATCHING_BUTTON, "#minecraft:wooden_pressure_plates", 1, "minecraft:lever", 1,
+                "minecraft:glowstone_dust", 1);
         cost(PanelElements.TOGGLE_SWITCH, "minecraft:lever", 1);
         cost(PanelElements.COVERED_SWITCH, "minecraft:lever", 1, "create:iron_sheet", 1);
         cost(PanelElements.KEY_SWITCH, "minecraft:lever", 1, "create_controlling:key", 1);

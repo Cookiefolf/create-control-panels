@@ -4,7 +4,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.DyeColor;
 
-/** Push-on / push-off button: each click toggles 0 / 15. The state persists. */
+/** Push-on / push-off button (small or large): each click toggles 0 / 15. The state persists. */
 public class LatchingButtonElement extends PanelElement implements ColorableElement {
 
     public static final String TAG_ON = "On";
@@ -29,9 +29,14 @@ public class LatchingButtonElement extends PanelElement implements ColorableElem
     }
 
     @Override
+    public boolean invertible() {
+        return true;
+    }
+
+    @Override
     public boolean click(float localX, float localY, boolean sneaking) {
         on = !on;
-        sound(PartSound.button(on, false));
+        sound(PartSound.button(on, isLarge()));
         return true;
     }
 
@@ -40,7 +45,7 @@ public class LatchingButtonElement extends PanelElement implements ColorableElem
         boolean changed = on != strength > 0;
         on = strength > 0;
         if (changed)
-            sound(PartSound.button(on, false));
+            sound(PartSound.button(on, isLarge()));
         return changed;
     }
 
@@ -52,6 +57,11 @@ public class LatchingButtonElement extends PanelElement implements ColorableElem
     @Override
     public int transmittedStrength() {
         return on ? 15 : 0;
+    }
+
+    /** The large latching button: the same part on a bigger footprint. */
+    private boolean isLarge() {
+        return width() > 4;
     }
 
     public boolean isOn() {

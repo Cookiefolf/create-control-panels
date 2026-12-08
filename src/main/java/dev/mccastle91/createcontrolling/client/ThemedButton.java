@@ -55,6 +55,14 @@ public class ThemedButton extends Button {
         this.green = green;
     }
 
+    protected boolean isGreen() {
+        return green;
+    }
+
+    protected CasingTheme theme() {
+        return theme.get();
+    }
+
     @Override
     public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         boolean hovered = isHovered();
