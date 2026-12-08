@@ -660,7 +660,7 @@ public class PanelDesignerScreen extends Screen {
     private void sendFrequency(int slot, ItemStack stack) {
         if (selected() == null || minecraft == null || minecraft.player == null)
             return;
-        if (slot == FILTER_SLOT && !dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement.acceptsFilter(stack))
+        if (isFilter(selected(), slot) && !dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement.acceptsFilter(stack))
             return;
         CompoundTag tag = op(PanelEditOps.OP_SET_FREQUENCY);
         tag.putInt("Slot", slot);
@@ -1024,8 +1024,10 @@ public class PanelDesignerScreen extends Screen {
     }
 
     private int chooserSlotX(int slot) {
+        if (hasExtraLinks(selected()))
+            return chooserX() + 17 + (slot / 2) * 52 + (slot % 2) * 20;
         // an actor switch's filter slot stands a little apart from the frequency's two
-        return chooserX() + CHOOSER_WIDTH / 2 - 20 + slot * 22 + (slot == FILTER_SLOT ? 12 : 0);
+        return chooserX() + CHOOSER_WIDTH / 2 - 20 + slot * 22 + (isFilter(selected(), slot) ? 12 : 0);
     }
 
     // An actor switch has a third slot beside its frequency's two: the kind of actor it switches,
@@ -1033,27 +1035,52 @@ public class PanelDesignerScreen extends Screen {
     private static final int FILTER_SLOT = dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement.FILTER_SLOT;
 
     private static int slotCount(PanelElement element) {
-        return element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement ? 3 : 2;
+        if (element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement)
+            return 3;
+        return 2 + 2 * extraLinks(element);
     }
 
+    private static int extraLinks(@org.jetbrains.annotations.Nullable PanelElement element) {
+        return element == null ? 0 : Math.max(0, Math.min(element.inputCount(), PanelElement.MAX_EXTRA_LINKS));
+    }
+
+    private static boolean hasExtraLinks(@org.jetbrains.annotations.Nullable PanelElement element) {
+        return extraLinks(element) > 0;
+    }
+
+    private static boolean isFilter(@org.jetbrains.annotations.Nullable PanelElement element, int slot) {
+        return slot == FILTER_SLOT && element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement;
+    }
+
+    private static final int LINK_PAIR = 40;
+
     private int sideSlotX(int slot) {
-        return slot == FILTER_SLOT ? sideX + COLUMN - 2 - 18 : sideX + slot * 22;
+        if (hasExtraLinks(selected()))
+            return sideX + (slot / 2) * LINK_PAIR + (slot % 2) * 19;
+        return isFilter(selected(), slot) ? sideX + COLUMN - 2 - 18 : sideX + slot * 22;
     }
 
     private static ItemStack slotStack(PanelElement element, int slot) {
-        if (slot == FILTER_SLOT)
-            return element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement actors ? actors.filter() : ItemStack.EMPTY;
+        if (isFilter(element, slot))
+            return ((dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement) element).filter();
+        if (slot >= 2) {
+            dev.mccastle91.createcontrolling.panel.FrequencyPair link = element.inputFrequency((slot - 2) / 2);
+            return slot % 2 == 0 ? link.first() : link.second();
+        }
         return slot == 0 ? element.frequency().first() : element.frequency().second();
     }
 
     /** Whether a slot would take the item being dragged: a frequency takes anything, the filter only actors. */
-    private static boolean slotTakes(int slot, ItemStack stack) {
-        return slot != FILTER_SLOT || dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement.acceptsFilter(stack);
+    private static boolean slotTakes(PanelElement element, int slot, ItemStack stack) {
+        return !isFilter(element, slot) || dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement.acceptsFilter(stack);
     }
 
-    private static Component slotHint(int slot) {
-        return Component.translatable(slot == FILTER_SLOT
-                ? "gui.create_controlling.actor_slot_hint" : "gui.create_controlling.frequency_slot_hint");
+    private static Component slotHint(PanelElement element, int slot) {
+        if (isFilter(element, slot))
+            return Component.translatable("gui.create_controlling.actor_slot_hint");
+        if (hasExtraLinks(element))
+            return Component.translatable(element.linkHint(slot / 2));
+        return Component.translatable("gui.create_controlling.frequency_slot_hint");
     }
 
     /** The chooser's frequency slot under the mouse, or -1. */
@@ -1185,7 +1212,7 @@ public class PanelDesignerScreen extends Screen {
         if (choosing) {
             // dropping a carried item on a frequency slot sets it; anywhere else lets it go
             int slot = chooserSlotAt(mouseX, mouseY);
-            if (button == 0 && slot >= 0 && !carried.isEmpty() && slotTakes(slot, carried))
+            if (button == 0 && slot >= 0 && !carried.isEmpty() && slotTakes(selected(), slot, carried))
                 sendFrequency(slot, carried);
             carried = ItemStack.EMPTY;
             return true;
@@ -1353,7 +1380,12 @@ public class PanelDesignerScreen extends Screen {
             if (element instanceof ButtonElement button)
                 header += "  " + button.pulseTicks() + "t";
             drawFitted(graphics, header, sideX, infoY + 5, COLUMN - 2 - ThemedButton.ICON_SIZE - 3, StyleColor.TEXT.argb());
-            if (hasFrequency(element)) {
+            if (hasExtraLinks(element)) {
+                for (int pair = 0; pair <= extraLinks(element); pair++)
+                    drawFitted(graphics, Component.translatable(element.linkName(pair)).getString(),
+                            sideSlotX(pair * 2), freqLabelY, LINK_PAIR - 2, theme.accent);
+                renderFrequencySlots(graphics, element, mouseX, mouseY);
+            } else if (hasFrequency(element)) {
                 graphics.drawString(font, Component.translatable("gui.create_controlling.frequency_slots"),
                         sideX, freqLabelY, theme.accent);
                 renderFrequencySlots(graphics, element, mouseX, mouseY);
@@ -1771,8 +1803,8 @@ public class PanelDesignerScreen extends Screen {
 
     /** A frequency slot: an item slot ringed in its link colour, brighter while lit. */
     private void frequencySlot(GuiGraphics graphics, int x, int y, int slot, boolean lit, ItemStack stack) {
-        StyleColor ring = slot == FILTER_SLOT ? (lit ? StyleColor.PART_GAUGE_ACTIVE : StyleColor.PART_GAUGE)
-                : (lit ? FREQ_COLORS_LIT : FREQ_COLORS)[slot];
+        StyleColor ring = isFilter(selected(), slot) ? (lit ? StyleColor.PART_GAUGE_ACTIVE : StyleColor.PART_GAUGE)
+                : (lit ? FREQ_COLORS_LIT : FREQ_COLORS)[slot % 2];
         graphics.fill(x, y, x + 18, y + 18, ring.argb());
         ConsoleGui.slot(graphics, theme(), x + 1, y + 1, 16);
         if (!stack.isEmpty())
@@ -1780,7 +1812,7 @@ public class PanelDesignerScreen extends Screen {
     }
 
     private void renderFrequencySlots(GuiGraphics graphics, PanelElement element, int mouseX, int mouseY) {
-        if (slotCount(element) > FILTER_SLOT) {
+        if (element instanceof dev.mccastle91.createcontrolling.panel.element.ActorSwitchElement) {
             Component actors = Component.translatable("gui.create_controlling.actor_slot");
             graphics.drawString(font, actors, sideX + COLUMN - 2 - font.width(actors), freqLabelY, theme().accent);
         }
@@ -1792,8 +1824,8 @@ public class PanelDesignerScreen extends Screen {
             if (hovered && colorTarget == null) {
                 if (!stack.isEmpty())
                     graphics.renderTooltip(font, stack, mouseX, mouseY);
-                else if (slot == FILTER_SLOT)
-                    graphics.renderTooltip(font, slotHint(slot), mouseX, mouseY);
+                else if (isFilter(element, slot) || hasExtraLinks(element))
+                    graphics.renderTooltip(font, slotHint(element, slot), mouseX, mouseY);
             }
         }
     }
@@ -1818,7 +1850,7 @@ public class PanelDesignerScreen extends Screen {
         for (int slot = 0; slot < slotCount(element); slot++) {
             int x = chooserSlotX(slot), y = oy + CHOOSER_SLOTS_Y;
             ItemStack stack = slotStack(element, slot);
-            boolean takes = dragging && slotTakes(slot, carried);
+            boolean takes = dragging && slotTakes(selected(), slot, carried);
             frequencySlot(graphics, x, y, slot, takes || !dragging && slot == hoveredSlot, stack);
             if (takes && slot == hoveredSlot)
                 graphics.fill(x + 1, y + 1, x + 17, y + 17, StyleColor.SLOT_DROP.argb());
@@ -1853,7 +1885,7 @@ public class PanelDesignerScreen extends Screen {
         } else if (hoveredSlot >= 0) {
             ItemStack stack = slotStack(element, hoveredSlot);
             if (stack.isEmpty())
-                graphics.renderTooltip(font, slotHint(hoveredSlot), mouseX, mouseY);
+                graphics.renderTooltip(font, slotHint(element, hoveredSlot), mouseX, mouseY);
             else
                 graphics.renderTooltip(font, stack, mouseX, mouseY);
         } else if (overDoneButton(mouseX, mouseY)) {
