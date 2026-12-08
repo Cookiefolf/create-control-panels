@@ -19,5 +19,9 @@ public class CCPonderPlugin implements PonderPlugin {
                 .addStoryBoard("control_panel", CCPonderScenes::building)
                 .addStoryBoard("control_panel_linking", CCPonderScenes::linking)
                 .addStoryBoard("control_panel_display", CCPonderScenes::display);
+        helper.forComponents(CCContent.SURFACE_CABINET.getId(), CCContent.EMBEDDED_CABINET.getId(),
+                        CCContent.COPYCAT_SURFACE_CABINET.getId(), CCContent.COPYCAT_EMBEDDED_CABINET.getId(),
+                        CCContent.KEY.getId(), CCContent.KEY_RING.getId())
+                .addStoryBoard("cabinet", CCPonderScenes::cabinet);
     }
 }

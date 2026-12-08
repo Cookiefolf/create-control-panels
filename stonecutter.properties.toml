@@ -1,7 +1,7 @@
 mod.id = "create_controlling"
 mod.name = "Create Controlling"
 mod.group = "dev.mccastle91.createcontrolling"
-mod.version = "0.2.10"
+mod.version = "0.3.0"
 mod.authors = "mccastle91"
 mod.license = "MIT"
 
@@ -23,6 +23,8 @@ deps.mixinextras = "0.4.1"
 deps.jei = "15.74.0.234"
 # Optional: consoles as a CC: Tweaked peripheral. Compiled against its API only
 deps.cct = "1.121.0"
+# Optional: a Curios slot for the Key Ring. Compiled against its API only; -Pcurios runs with it
+deps.curios = "5.14.1+1.20.1"
 # Optional: aiming at consoles on Valkyrien Skies ships. Compiled against the newest release
 # for 1.20.1 and the API of the core it ships with
 deps.valkyrienskies = "2.4.11"
@@ -51,6 +53,8 @@ deps.registrate = "MC1.21-1.3.0+67"
 deps.jei = "19.70.0.469"
 # Optional: consoles as a CC: Tweaked peripheral. Compiled against its API only
 deps.cct = "1.121.0"
+# Optional: a Curios slot for the Key Ring. Compiled against its API only; -Pcurios runs with it
+deps.curios = "9.6.1+1.21.1"
 # Optional: console parts as Drive-By-Sable cable endpoints (NeoForge 1.21.1 only).
 # Compiled against the mod itself: it publishes no API jar
 deps.drivebysable = "r2.1.0"

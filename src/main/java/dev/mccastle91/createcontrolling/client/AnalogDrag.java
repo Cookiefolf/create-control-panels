@@ -1,9 +1,7 @@
 package dev.mccastle91.createcontrolling.client;
 
-import dev.mccastle91.createcontrolling.compat.create.CopycatConsoleBlock;
 import dev.mccastle91.createcontrolling.config.CCConfig;
 import dev.mccastle91.createcontrolling.item.PanelBlueprintItem;
-import dev.mccastle91.createcontrolling.panel.ConsoleCasing;
 import dev.mccastle91.createcontrolling.panel.ConsolePicker;
 import dev.mccastle91.createcontrolling.panel.PanelBlock;
 import dev.mccastle91.createcontrolling.panel.PanelBlockEntity;
@@ -34,7 +32,8 @@ import java.util.Set;
 public final class AnalogDrag {
 
     /** Items whose right-click on a console means something else. */
-    private static final Set<String> TOOLS = Set.of("create:wrench", "create:clipboard", "create:display_link");
+    private static final Set<String> TOOLS = Set.of("create:wrench", "create:clipboard", "create:display_link",
+            "create:copycat_panel");
 
     /**
      * Drive-By-Sable's Cable and Cable Cutter, Drive-By-Wire's Wire and Wire
@@ -85,8 +84,8 @@ public final class AnalogDrag {
             return;
         // a block held up to a copycat console is applied to it
         if (mc.hitResult instanceof BlockHitResult hit
-                && mc.level.getBlockState(aim.pos()).getBlock() instanceof CopycatConsoleBlock
-                && CopycatConsoleBlock.acceptedMaterial(mc.level, aim.pos(), mc.player.getMainHandItem(), hit) != null)
+                && mc.level.getBlockState(aim.pos()).getBlock() instanceof PanelBlock console
+                && console.dressesOnPlainClick(mc.player.getMainHandItem(), mc.level, aim.pos(), hit))
             return;
         event.setCanceled(true);
         event.setSwingHand(false);
@@ -99,13 +98,13 @@ public final class AnalogDrag {
         return !stack.isEmpty() && CABLE_TOOLS.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 
-    /** Blueprints, casings, dyes and Create's tools act on the console, not on the part under them. */
+    /** Blueprints and Create's tools act on the console, not on the part under them. */
     private static boolean usesConsoleItself(ItemStack stack) {
         if (stack.isEmpty())
             return false;
-        if (stack.getItem() instanceof PanelBlueprintItem || net.minecraft.world.item.DyeColor.getColor(stack) != null)
+        if (stack.getItem() instanceof PanelBlueprintItem)
             return true;
-        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        return TOOLS.contains(id) || ConsoleCasing.byItemId(id) != null;
+        // dyes and casings only dress a console on a sneak-click, which never reaches here
+        return TOOLS.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 }

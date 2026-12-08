@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "S",
+    "N"
+  ],
+  "key": {
+    "S": {
+      "item": "create:brass_sheet"
+    },
+    "N": {
+      "item": "create:brass_nugget"
+    }
+  },
+  "result": {
+    "id": "create_controlling:key",
+    "count": 1
+  }
+}

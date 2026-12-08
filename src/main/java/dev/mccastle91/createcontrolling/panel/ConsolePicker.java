@@ -39,6 +39,9 @@ public final class ConsolePicker {
     /** As above, among the components {@code pickable} accepts (lamps and meters don't take clicks). */
     public static Optional<Pick> pick(BlockState state, ConsoleShape shape, PanelLayout layout, Vec3 eye, Vec3 direction,
                                       Predicate<PanelElement> pickable) {
+        // behind a cabinet's shut doors there is nothing to aim at
+        if (PanelBlock.doorsClosed(state))
+            return Optional.empty();
         PanelFaceGeometry face = PanelFaceGeometry.of(state, shape);
         Vec3 o = face.toFace(eye);
         Vec3 d = face.toFaceDirection(direction);

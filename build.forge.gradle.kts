@@ -47,6 +47,10 @@ repositories {
         name = "Kotlin for Forge"
         content { includeGroup("thedarkcolour") }
     }
+    maven("https://maven.theillusivec4.top/") {
+        name = "Curios"
+        content { includeGroup("top.theillusivec4.curios") }
+    }
     maven("https://maven.valkyrienskies.org") {
         name = "Valkyrien Skies"
         content {
@@ -82,6 +86,11 @@ dependencies {
     // publishes no API jar of its own, and against the API of its core
     modCompileOnly("org.valkyrienskies:valkyrienskies-120-forge:${property("deps.valkyrienskies")}") { isTransitive = false }
     compileOnly("org.valkyrienskies.core:api:${property("deps.vscore")}") { isTransitive = false }
+    // Curios is optional (the Key Ring's slot, see compat/curios): compiled against its API;
+    // add -Pcurios to runClient or runGametest to have it in the dev runtime
+    modCompileOnly("top.theillusivec4.curios:curios-forge:${property("deps.curios")}:api") { isTransitive = false }
+    if (providers.gradleProperty("curios").isPresent)
+        modRuntimeOnly("top.theillusivec4.curios:curios-forge:${property("deps.curios")}") { isTransitive = false }
     // Drive-By-Wire (wires on Valkyrien Skies ships) is optional: compiled against the mod itself,
     // which publishes no API jar (see compat/drivebywire)
     modCompileOnly("curse.maven:drive-by-wire-1192722:${property("deps.drivebywire")}") { isTransitive = false }

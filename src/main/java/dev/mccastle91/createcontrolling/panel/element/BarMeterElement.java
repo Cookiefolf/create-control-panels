@@ -84,6 +84,11 @@ public class BarMeterElement extends ReceiverElement implements ColorableElement
     }
 
     @Override
+    public boolean invertible() {
+        return true;
+    }
+
+    @Override
     protected void saveOptions(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putString(TAG_COLOR, color.getName());
         tag.putFloat(TAG_LENGTH, length);

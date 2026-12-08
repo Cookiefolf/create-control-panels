@@ -227,7 +227,7 @@ final class RidingParts {
         boolean changed = false;
         for (PanelElement element : console.getLayout().elements()) {
             if (element instanceof FloorButtonElement button) {
-                changed |= button.setLit(button.floor() - 1 == target);
+                changed |= button.setLit(target >= 0 && button.calls(floors.get(target).getSecond().getFirst()));
             } else if (element instanceof FloorReadoutElement readout) {
                 changed |= readout.setText(here);
             } else if (element instanceof ActorSwitchElement selector && selectsFloors(context, selector)) {
@@ -265,21 +265,39 @@ final class RidingParts {
         console.elementChanged(selector);
         Integer floor = picked.get(selector.id());
         if (floor != null && floor != lastTarget)
-            callFloor(context, floor + 1);
+            callFloor(context, floor);
     }
 
     /**
-     * Sends the cabin to a floor, 1 for the lowest: what the server does when
-     * a player picks a floor on a Contraption Controls block. Nothing happens
-     * off an elevator, or for a floor the shaft doesn't have or the cabin can't reach.
+     * A press on a floor button: the cabin is sent to the floor whose short
+     * name is the button's number. Nothing happens in a shaft with no such
+     * floor; floors named in letters are the floor selector's to call.
+     */
+    static void callFloor(MovementContext context, FloorButtonElement button) {
+        if (!(context.contraption instanceof ElevatorContraption elevator))
+            return;
+        List<IntAttached<Couple<String>>> floors = elevator.namesList;
+        for (int i = 0; i < floors.size(); i++) {
+            if (button.calls(floors.get(i).getSecond().getFirst())) {
+                callFloor(context, i);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Sends the cabin to a floor by its place in the shaft, 0 for the lowest:
+     * what the server does when a player picks a floor on a Contraption
+     * Controls block. Nothing happens off an elevator, or for a floor the
+     * shaft doesn't have or the cabin can't reach.
      */
     static void callFloor(MovementContext context, int floor) {
         if (!(context.contraption instanceof ElevatorContraption elevator))
             return;
         List<IntAttached<Couple<String>>> floors = elevator.namesList;
-        if (floor < 1 || floor > floors.size())
+        if (floor < 0 || floor >= floors.size())
             return;
-        int y = floors.get(floor - 1).getFirst();
+        int y = floors.get(floor).getFirst();
         Level level = context.world;
         ElevatorColumn column = ElevatorColumn.get(level, elevator.getGlobalColumn());
         if (column == null || elevator.isTargetUnreachable(y))

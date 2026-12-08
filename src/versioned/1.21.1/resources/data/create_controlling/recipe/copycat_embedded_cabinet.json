@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "SCS",
+    " A "
+  ],
+  "key": {
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "C": {
+      "item": "create_controlling:copycat_control_panel"
+    },
+    "A": {
+      "item": "create:copycat_panel"
+    }
+  },
+  "result": {
+    "id": "create_controlling:copycat_embedded_cabinet",
+    "count": 1
+  }
+}

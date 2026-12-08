@@ -48,6 +48,16 @@ public final class PanelEditOps {
     /** A copycat console gives its copied block back and goes bare again. */
     public static final String OP_CLEAR_MATERIAL = "clear_material";
 
+    /** A cabinet's doors: two leaves, or one hinged on either side ({@code Style}, see {@link DoorStyle}). */
+    public static final String OP_SET_DOORS = "set_doors";
+
+    /**
+     * Play mode: opens or shuts a cabinet's doors ({@code Open}). A click on a
+     * door leaf that stands outside its block can't reach the block the usual
+     * way, so the client finds it and sends this (see client/CabinetDoors).
+     */
+    public static final String OP_SET_OPEN = "set_open";
+
     private PanelEditOps() {
     }
 
@@ -58,6 +68,20 @@ public final class PanelEditOps {
     /** @param actor the player making the edit, if any: they aren't sent the sound of their own drag */
     public static boolean apply(PanelBlockEntity panel, CompoundTag op, HolderLookup.Provider registries, CostPayer payer,
                                 @org.jetbrains.annotations.Nullable net.minecraft.world.entity.player.Player actor) {
+        if (OP_SET_OPEN.equals(op.getString(KEY_OP))) {
+            if (panel.cabinet() == null || panel.getLevel() == null || panel.doorsClosed() != op.getBoolean("Open"))
+                return false;
+            if (op.getBoolean("Open") && PanelBlock.lockedAt(panel.getLevel(), panel.getBlockPos()))
+                return false;
+            PanelBlock.setDoors(panel.getLevel(), panel.getBlockPos(), op.getBoolean("Open"));
+            return true;
+        }
+        // behind a cabinet's shut doors nothing is edited, and no hand turns a knob
+        if (panel.doorsClosed())
+            return false;
+        // the doors are no part of the layout: they save and sync on their own
+        if (OP_SET_DOORS.equals(op.getString(KEY_OP)))
+            return panel.setDoorStyle(DoorStyle.byId(op.getString("Style")));
         // a knob turning is no layout change: it syncs like a click does
         if (OP_SET_VALUE.equals(op.getString(KEY_OP)))
             return op.hasUUID("Id") && panel.setAnalogValue(op.getUUID("Id"), op.getInt("Value"), actor);
@@ -247,8 +271,12 @@ public final class PanelEditOps {
             button.setPulseTicks(op.getInt("Value"));
         else if (element instanceof CoveredSwitchElement guarded && key.equals("keeps_state"))
             guarded.setKeepsState(op.getBoolean("Value"));
-        else if (element instanceof LampElement lamp && key.equals("inverted"))
-            lamp.setInverted(op.getBoolean("Value"));
+        else if (key.equals("inverted"))
+            element.setInverted(op.getBoolean("Value")); // ignored by a part that can't be
+        else if (element instanceof LampElement lamp && key.equals("lamp_mode"))
+            lamp.setMode(LampElement.Mode.byId(op.getString("Value")));
+        else if (element instanceof LampElement lamp && key.equals("lamp_cycle"))
+            lamp.setCycle(op.getInt("Value"));
         else if (element instanceof ReadoutElement readout && key.equals("line"))
             readout.setLine(op.getInt("Row"), op.getInt("Value"));
         else if (element instanceof LabelElement label) {
@@ -259,6 +287,7 @@ public final class PanelEditOps {
                 case "alignment" -> label.setAlignment(LabelElement.Alignment.byName(op.getString("Value")));
                 case "width" -> label.setLabelWidth(op.getFloat("Value"));
                 case "wrap" -> label.setWrap(op.getBoolean("Value"));
+                case "glow" -> label.setGlowing(op.getBoolean("Value"));
                 default -> {
                 }
             }

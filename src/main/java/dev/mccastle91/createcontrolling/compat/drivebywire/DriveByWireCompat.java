@@ -41,12 +41,12 @@ public final class DriveByWireCompat {
     // Drive-By-Wire finds its sources by an interface on the block, so with it
     // installed the consoles register as these subclasses; same ids, same block entity
 
-    public static WrenchablePanelBlock consoleBlock(BlockBehaviour.Properties properties) {
-        return new WireConsoleBlock(properties);
+    public static WrenchablePanelBlock consoleBlock(BlockBehaviour.Properties properties, dev.mccastle91.createcontrolling.panel.CabinetKind cabinet) {
+        return new WireConsoleBlock(properties, cabinet);
     }
 
-    public static CopycatConsoleBlock copycatConsoleBlock(BlockBehaviour.Properties properties) {
-        return new WireCopycatConsoleBlock(properties);
+    public static CopycatConsoleBlock copycatConsoleBlock(BlockBehaviour.Properties properties, dev.mccastle91.createcontrolling.panel.CabinetKind cabinet) {
+        return new WireCopycatConsoleBlock(properties, cabinet);
     }
 }
 *///?}

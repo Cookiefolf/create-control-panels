@@ -167,8 +167,12 @@ public final class ConsolePeripheral implements IPeripheral {
                 entry.put("min", analog.min());
                 entry.put("max", analog.max());
             }
-            if (element instanceof dev.mccastle91.createcontrolling.panel.element.LampElement lamp)
-                entry.put("inverted", lamp.inverted());
+            if (element.invertible())
+                entry.put("inverted", element.inverted());
+            if (element instanceof dev.mccastle91.createcontrolling.panel.element.LampElement lamp) {
+                entry.put("mode", lamp.mode().id());
+                entry.put("cycle", lamp.cycle());
+            }
             element.describe(entry);
             entry.put("frequency", ConsoleGroup.frequencyTable(element.frequency()));
             entry.put("x", element.x());
@@ -176,6 +180,18 @@ public final class ConsolePeripheral implements IPeripheral {
             result.add(entry);
         }
         return result;
+    }
+
+    /** {@code isOpen([console])}: whether a cabinet's doors are open; always true for a console without doors. */
+    @LuaFunction(mainThread = true)
+    public final boolean isOpen(IArguments args) throws LuaException {
+        return !target(args, 0).doorsClosed();
+    }
+
+    /** {@code isLocked([console])}: whether a cabinet is locked; always false for a console without doors. */
+    @LuaFunction(mainThread = true)
+    public final boolean isLocked(IArguments args) throws LuaException {
+        return target(args, 0).locked();
     }
 
     /** {@code getValue(index[, console])}: the strength (0-15) a control is sending, or a lamp or meter shows. */

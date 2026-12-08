@@ -1,8 +1,41 @@
 # Feature list
 
-Updated 2026-11-22, after 0.2.7; the 0.2.8 work is marked below. Sources: the earlier planned/parked list in CLAUDE.md, GitHub issues #1–#7, and all 52 CurseForge comments. `GH #n` is an issue on mccastle91/create-control-panels; `CF` is a CurseForge comment.
+Updated 2026-12-06 (GitHub issues #1–#14 triaged; see "From the GitHub issues" below); before that 2026-11-22, after 0.2.7. Sources: the earlier planned/parked list in CLAUDE.md, GitHub issues, and all 52 CurseForge comments. `GH #n` is an issue on mccastle91/create-control-panels; `CF` is a CurseForge comment.
 
 Where a request is filed under "Planned" or "Add-on", that follows what the author already answered in public. Everything under "Requested, not decided" is waiting for a decision.
+
+## 0.3.0: cabinets, locks and keys (in progress, branch `cabinets`)
+
+The author moved security into the main mod (2026-11-29): "having a separate panel type made it fit". Decisions are the author's unless marked.
+
+| Stage | Contents | State |
+|---|---|---|
+| 1 | Console Cabinet (half block) and Embedded Console Cabinet (full block): flat console in a 5 px recess (3.5 px under the doors, the tallest part), doors that a click opens and a click on rim or leaf shuts, joined cabinets open together, door options in the designer (double, or single with the hinge on either side) | Built 2026-11-29. The author's first in-game look the same day: "amazing" for a first pass, with five notes, all built since (casing border round the half-height walls, connected textures inside the recess, clicking a door that stands outside its block, joining by door rules, shallower recess with guards shut by the doors). The second pass is **not seen in-game** |
+| 2 | Copycat version of each; windowed doors (frame and glass) put on by right-clicking with a glass pane rather than as separate blocks; cable endpoints for cabinets | Built 2026-11-30 after the author approved stage 1 in-game ("looks amazing", and aiming at an edge to join and part is "perfect"); tests pass on both versions, also with Drive-By-Sable and Drive-By-Wire loaded; **not seen in-game** |
+| 3 | Lock and key: a blank key is cut to a cabinet, copies by crafting, keyed-alike cabinets. Locked: breaks slowly like obsidian without the key, at normal speed with it | Built 2026-11-30 after the author's second in-game look at stage 2 ("looks and feel great"); game tests pass on both versions; **not seen in-game**. Claude's choices: how the key is used (click to fit, lock, unlock; sneak-click to take the lock out), no cutting a blank at a cabinet that has a lock, joined cabinets locking together, blast resistance, the lock plate, the key's icons and name. The author set the recipe (brass sheet over brass nugget) and added dyeable key rings, an idea from Coslevan's fork (dye to colour, water bucket or bottle to clean) |
+| 4 | Key ring: holds many keys, sneak-use opens its inventory, **Curios slot** (the author: "absolutely should add that") | Built 2026-11-30; game tests pass on both versions, also with Curios loaded; **not seen in-game**. Claude's choices: nine slots, one key each; the ring works a lock with the key that fits but fits and removes none; worn in its Curios slot it opens locked cabinets on a plain click and leaves them locked; a vanilla chest-style window; icon and recipe (four iron nuggets) |
+| 5 | Key switch component (added to this update by the author; the only lockable thing on ordinary consoles), doors and locks on contraptions, computer functions, API hook, Ponder, docs | Partly built 2026-11-30: the Key Switch part, `isOpen`/`isLocked` for computers, cabinets that open, shut, lock and unlock while riding a contraption (a locked one rides locked), API version 2 (`isCabinet`, `isOpen`, `isLocked`, `hasKey`), version 0.3.0; game tests pass on both versions, one on a real elevator; a Ponder scene for cabinets, locks and keys; then the Key Switch reworked to hold its key (sneak-click takes it out; costs a lever and a blank key) and a dressed copycat taking a click with a block as any click; **not seen in-game** |
+
+- Joining (the author, 2026-11-29): above and below only with the same doors and swing; side by side only two single doors hinged on their outer sides. There must never be a door hanging in the air.
+- Parting consoles by hand, every console type (the author's idea; they chose Claude's aim-at-the-edge version over stepping through combinations, 2026-11-29): a click with the casing the console already wears parts it from its neighbour at the nearest edge, and joins them again. Built; game test on both versions; **not seen in-game**.
+- Every console stays in place when the block it was placed on is broken (the author, 2026-11-30; requested by players, and needed for locks to mean anything). Built; game test on both versions; **not seen in-game**.
+- Rim walls stay 1 px; thinner walls only if that turns out to be a problem.
+- The author asked for a toggle in the blueprint designer to highlight the outer pixels a cabinet can't take. Not needed as asked: parts were already kept to 1..15 px on every console, which is exactly the cabinet's recess. To be confirmed with the author.
+- **Unlikely:** per-component locks (GH #3): the author doesn't like them.
+
+### From the GitHub issues (2026-12-06, on `cabinets`, not seen in-game)
+
+| Feature | Source | Notes |
+|---|---|---|
+| Floor Button numbers are the floors' own: 0 and negative floors, -64 to 64 | GH #14 | Create numbers a shaft from 0 at the lowest floor. Buttons from 0.2.9/0.2.10 load as one less. Floors named in letters need the floor selector. |
+| Glowing labels | GH #11 | A Glow toggle in the designer; free. |
+| Invert on every control, lamp and needle or bar meter | Author, 2026-12-07 | An on/off switch beside Color. Left out: both nixie parts, Display Board, Label, Actor Switch, Floor Button, Floor Readout. Branch `invert-latch-lamp-modes`, not seen in-game. |
+| Large Latching Button | Author, 2026-12-07 | 5×5, on the palette's second page. Same branch. |
+| Lamps: solid, pulse or blink, with a slider for the time of one cycle | Author, 2026-12-07 | Same branch. |
+| French: the contributor's corrections | GH #4 | Merged, with the two shorter palette names. 62 newer lines still await their review. |
+| Sneak-click to dye | GH #8 | Built earlier on this branch with casings and glass. |
+
+Still open from the issues: redstone in and out through a console's sides (GH #10, a possible feature), an emergency-stop button and a multi-position rotary selector (GH #9, planned after cabinets), and from GH #3 `getKeyId()` and unlocking from a computer (not decided).
 
 ## Built for 0.2.8, awaiting the in-game check
 
@@ -55,7 +88,7 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 | Goggles overlay redesign, with a per-console off switch | Earlier list, CF (glitchtechscience) | The overlay is switched off since 0.2.5. |
 | Icon palette in the designer | Earlier list | Deferred from the 0.2.6 reskin. |
 | Small animations (button press, lever swing) | Earlier list | Keep them simple. |
-| Translations: finish `fr_fr`, more languages | GH #4 | French ships since 0.2.8 with 36 machine-translated lines; ask the contributor to review those and for shorter names for the two palette buttons that are cut (draft reply in `curseforge/issue-4-reply.md`). The author speaks English and Spanish. |
+| Translations: finish `fr_fr`, more languages | GH #4 | The contributor reviewed everything up to 0.2.8 (merged 2026-12-06). The 62 lines added since need their review. The author speaks English and Spanish. |
 | Component costs from data packs | Follow-up to the 0.2.8 config work | Today costs are fixed in code, with one switch to make everything free. |
 | Replace the AI-made banner and logo | CF (user_dmeww750ra5gvaze) | Author said these two are still to be replaced. |
 
@@ -72,9 +105,7 @@ Branch `blueprint-designer`. Unit tests and game tests pass on both versions; no
 
 | Add-on | Contents | Source |
 |---|---|---|
-| Security | Key and lock with unique copyable keys; per-component "locked" or "bypass"; select all / none; CC functions such as `isLocked()` and `getKeyId()`. A key model and texture were contributed on the issue. | GH #3 |
-| Security | Wall cabinet: a console set into the wall behind single or double doors. The author asked back whether mounted, embedded, or both; no answer yet. | GH #5 |
-| Security | Key switch component | Earlier list (deferred) |
+| Security (moved into the main mod for 0.3.0, see the top of this file) | Keys and locks (GH #3), wall cabinets (GH #5), key switch | GH #3, GH #5 |
 | Extended components | A wide variety of extra switches, levers and so on. The add-on API (`docs/api.md`) is what these would build on. | Author's reply on GH #3 ("a lot of requests") |
 | CC: Tweaked companion | Console parts specific to computers: monitors, keyboards and the like | Earlier decision (2026-11-18) |
 

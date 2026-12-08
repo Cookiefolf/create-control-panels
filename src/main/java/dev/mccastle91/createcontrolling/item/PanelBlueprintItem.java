@@ -118,6 +118,9 @@ public class PanelBlueprintItem extends Item {
     public static void useOnPanel(ItemStack stack, Level level, BlockPos pos, @Nullable Player player) {
         if (level.isClientSide || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
             return;
+        // a cabinet's design is behind its doors: shut, there is nothing to copy from or draw on
+        if (panel.doorsClosed())
+            return;
         HolderLookup.Provider registries = level.registryAccess();
         PanelLayout design = design(stack, registries);
 
@@ -129,8 +132,12 @@ public class PanelBlueprintItem extends Item {
             }
             // a copy of its own, without what was paid for the console's parts: a drawing owns no items
             PanelLayout copy = PanelLayout.load(panel.getLayout().save(registries), registries);
-            for (PanelElement element : copy.elements())
+            for (PanelElement element : copy.elements()) {
                 element.setPaid(List.of());
+                // a drawn key switch is a new one: the copy gives nobody a key to the console copied
+                if (element instanceof dev.mccastle91.createcontrolling.panel.element.KeySwitchElement keyed)
+                    keyed.renew();
+            }
             setDesign(stack, copy, registries);
             message(player, "blueprint_copied", copy.elementCount());
             return;

@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import dev.mccastle91.createcontrolling.item.KeyItem;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
@@ -51,10 +52,44 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     public static final BooleanProperty DIAG_SE = BooleanProperty.create("diag_se");
     public static final BooleanProperty DIAG_SW = BooleanProperty.create("diag_sw");
 
+    /** Whether a cabinet's doors stand open. Only cabinet blocks have it (see {@link #cabinet()}). */
+    public static final BooleanProperty OPEN = net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN;
+
+    /** How many joined cabinets open and shut as one. */
+    private static final int MAX_DOOR_GROUP = 64;
+
     private static final VoxelShape FALLBACK_SHAPE = Block.box(0, 0, 0, 16, 2, 16);
+
+    /**
+     * The cabinet the block being constructed is to be. A block's state
+     * definition is built inside {@code Block}'s constructor, before any field
+     * of ours is set, and a cabinet's has one property more: so the kind
+     * waits here from {@link #forCabinet} until the constructor has read it.
+     */
+    private static final ThreadLocal<CabinetKind> BUILDING = new ThreadLocal<>();
+
+    /** The cabinet this block is, or null for an ordinary console. */
+    @org.jetbrains.annotations.Nullable
+    private final CabinetKind cabinetKind;
+
+    /** Notes the cabinet the block about to be constructed with these properties is; null for an ordinary console. */
+    protected static Properties forCabinet(Properties properties, @org.jetbrains.annotations.Nullable CabinetKind kind) {
+        if (kind == null)
+            BUILDING.remove();
+        else
+            BUILDING.set(kind);
+        return properties;
+    }
+
+    /** @param cabinet the cabinet this block is, or null for an ordinary console */
+    public PanelBlock(Properties properties, @org.jetbrains.annotations.Nullable CabinetKind cabinet) {
+        this(forCabinet(properties, cabinet));
+    }
 
     public PanelBlock(Properties properties) {
         super(properties);
+        cabinetKind = BUILDING.get();
+        BUILDING.remove();
         registerDefaultState(stateDefinition.any()
                 .setValue(FACE, AttachFace.FLOOR)
                 .setValue(FACING, Direction.NORTH)
@@ -62,6 +97,8 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
                 .setValue(CONNECT_W, false).setValue(CONNECT_E, false)
                 .setValue(DIAG_NE, false).setValue(DIAG_NW, false)
                 .setValue(DIAG_SE, false).setValue(DIAG_SW, false));
+        if (cabinetKind != null)
+            registerDefaultState(defaultBlockState().setValue(OPEN, false));
     }
 
     /**
@@ -73,6 +110,29 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         return null;
     }
 
+    /**
+     * The cabinet this block is, or null for an ordinary console: a cabinet is
+     * always flat, lies at the bottom of a recess and is shut behind doors.
+     */
+    @org.jetbrains.annotations.Nullable
+    public CabinetKind cabinet() {
+        return cabinetKind;
+    }
+
+    /** The cabinet a block state is of, or null if it is an ordinary console or no console at all. */
+    @org.jetbrains.annotations.Nullable
+    public static CabinetKind cabinetOf(BlockState state) {
+        return state.getBlock() instanceof PanelBlock block ? block.cabinet() : null;
+    }
+
+    /**
+     * Whether this is a cabinet with its doors shut. Its parts are then out
+     * of reach: nothing aims at them, clicks them or edits them.
+     */
+    public static boolean doorsClosed(BlockState state) {
+        return state.hasProperty(OPEN) && !state.getValue(OPEN);
+    }
+
     /** The registered block entity type for consoles; set by registration. */
     protected BlockEntityType<? extends PanelBlockEntity> blockEntityType() {
         return CCTypes.PANEL_BLOCK_ENTITY.get();
@@ -81,25 +141,32 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     //? if >=1.21 {
     @Override
     protected MapCodec<? extends PanelBlock> codec() {
-        return simpleCodec(PanelBlock::new);
+        return simpleCodec(properties -> new PanelBlock(properties, cabinet()));
     }
     //?}
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACE, FACING, CONNECT_N, CONNECT_S, CONNECT_W, CONNECT_E, DIAG_NE, DIAG_NW, DIAG_SE, DIAG_SW);
+        if (BUILDING.get() != null)
+            builder.add(OPEN);
     }
 
     // --- Shapes -------------------------------------------------------------
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.selectionShape() : FALLBACK_SHAPE;
+        return level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.selectionShape() : fallbackShape(state);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.collisionShape() : FALLBACK_SHAPE;
+        return level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.collisionShape() : fallbackShape(state);
+    }
+
+    private VoxelShape fallbackShape(BlockState state) {
+        CabinetKind cabinet = cabinet();
+        return cabinet == null ? FALLBACK_SHAPE : ConsoleShapes.collision(state, cabinet.shape());
     }
 
     // --- Border connections -------------------------------------------------
@@ -119,7 +186,7 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     public void setPlacedBy(Level level, BlockPos pos, BlockState state,
             @org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (state.getValue(FACE) == AttachFace.WALL && level.getBlockEntity(pos) instanceof PanelBlockEntity panel
+        if (cabinet() == null && state.getValue(FACE) == AttachFace.WALL && level.getBlockEntity(pos) instanceof PanelBlockEntity panel
                 && panel.setShape(ConsoleShape.FLAT))
             panel.markLayoutChanged();
     }
@@ -127,8 +194,19 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     @Override
     public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
             LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        BlockState updated = super.updateShape(state, direction, neighborState, level, pos, neighborPos);
-        return updated.is(this) ? withConnections(updated, level, pos) : updated;
+        // not super: it pops the block off when what it was placed on goes (see canSurvive)
+        return withConnections(state, level, pos);
+    }
+
+    /**
+     * A console stays where it is when the block it was placed on is broken
+     * or moved away (players asked for it, and a locked cabinet could
+     * otherwise be had by breaking the block behind it). It can also be
+     * placed against anything.
+     */
+    @Override
+    public boolean canSurvive(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos) {
+        return true;
     }
 
     /**
@@ -174,6 +252,21 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         BlockState neighbor = level.getBlockState(other);
         if (!neighbor.is(this) || neighbor.getValue(FACE) != state.getValue(FACE)
                 || neighbor.getValue(FACING) != state.getValue(FACING))
+            return false;
+        // an edge a player has parted stays parted; a diagonal neighbour is only
+        // part of the surface if it is joined to both consoles between
+        if (mx == 0 || mz == 0) {
+            if (sealedBetween(level, pos, other, mx, mz))
+                return false;
+        } else {
+            Vec3 a = orientation.rotate(new Vec3(mx, 0, 0)), b = orientation.rotate(new Vec3(0, 0, mz));
+            BlockPos besideA = pos.offset((int) Math.round(a.x), (int) Math.round(a.y), (int) Math.round(a.z));
+            BlockPos besideB = pos.offset((int) Math.round(b.x), (int) Math.round(b.y), (int) Math.round(b.z));
+            if (sealedBetween(level, other, besideA, 0, -mz) || sealedBetween(level, other, besideB, -mx, 0))
+                return false;
+        }
+        // cabinets join only where their doors make sense together
+        if (cabinet() != null && !doorsAt(level, pos).joins(doorsAt(level, other), mx))
             return false;
         ConsoleShape shape = shapeAt(level, pos, state);
         if (mz != 0 && !shape.isFlat())
@@ -238,9 +331,68 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     }
 
     private static ConsoleShape shapeAt(BlockGetter level, BlockPos pos, BlockState state) {
+        CabinetKind cabinet = cabinetOf(state);
+        if (cabinet != null)
+            return cabinet.shape();
         if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel)
             return panel.shape();
         return ConsoleShape.defaultFor(state.getValue(FACE));
+    }
+
+    /** The index in {@link #EDGES} of the edge a step along model x or z crosses. */
+    private static int edgeIndex(int mx, int mz) {
+        return mz < 0 ? 0 : mz > 0 ? 1 : mx < 0 ? 2 : 3;
+    }
+
+    /** Whether the edge between two consoles, {@code to} a step (mx, mz) from {@code from}, was parted by a player on either side. */
+    private static boolean sealedBetween(BlockGetter level, BlockPos from, BlockPos to, int mx, int mz) {
+        int edge = edgeIndex(mx, mz);
+        return level.getBlockEntity(from) instanceof PanelBlockEntity a && a.edgeSealed(edge)
+                || level.getBlockEntity(to) instanceof PanelBlockEntity b && b.edgeSealed(edge ^ 1);
+    }
+
+    /**
+     * Parts the console at {@code pos} from the one beside it, or joins them
+     * again: whichever edge of the face the click is nearest to. Server side.
+     * Tells {@code player}, if there is one, what happened. Returns false if
+     * there is no console of the same kind and placement on that side.
+     */
+    public boolean toggleEdge(Level level, BlockPos pos, @org.jetbrains.annotations.Nullable Player player, Vec3 hitLocation) {
+        BlockState state = level.getBlockState(pos);
+        if (level.isClientSide || !state.is(this) || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+            return false;
+        Vec3 onFace = PanelFaceGeometry.of(state, panel.shape()).toFace(hitLocation.subtract(Vec3.atLowerCornerOf(pos)));
+        double[] toEdge = { onFace.y, 16 - onFace.y, onFace.x, 16 - onFace.x };
+        int edge = 0;
+        for (int i = 1; i < toEdge.length; i++)
+            if (toEdge[i] < toEdge[edge])
+                edge = i;
+        Vec3 d = ConsoleOrientation.of(state).rotate(new Vec3(EDGE_STEPS[edge][0], 0, EDGE_STEPS[edge][1]));
+        BlockPos other = pos.offset((int) Math.round(d.x), (int) Math.round(d.y), (int) Math.round(d.z));
+        BlockState neighbor = level.getBlockState(other);
+        if (!neighbor.is(this) || neighbor.getValue(FACE) != state.getValue(FACE)
+                || neighbor.getValue(FACING) != state.getValue(FACING)
+                || !(level.getBlockEntity(other) instanceof PanelBlockEntity beside)) {
+            tell(player, "edge_none");
+            return false;
+        }
+        boolean parted = panel.edgeSealed(edge) || beside.edgeSealed(edge ^ 1);
+        panel.setEdgeSealed(edge, !parted);
+        beside.setEdgeSealed(edge ^ 1, false);
+        refreshConnections(level, pos);
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.ITEM_FRAME_ROTATE_ITEM,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, parted ? 1.1f : 0.8f);
+        tell(player, parted ? "edge_joined" : "edge_parted");
+        return true;
+    }
+
+    protected static void tell(@org.jetbrains.annotations.Nullable Player player, String key) {
+        if (player != null)
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("gui.create_controlling." + key), true);
+    }
+
+    private static DoorStyle doorsAt(BlockGetter level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof PanelBlockEntity panel ? panel.doorStyle() : DoorStyle.DEFAULT;
     }
 
     private static ConsoleCasing casingAt(BlockGetter level, BlockPos pos) {
@@ -268,15 +420,22 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     }
 
     /**
-     * Right-click with a Create casing re-dresses the console; the old casing
-     * comes back. Returns true if the item was one that dresses this console.
+     * Sneak-click with a Create casing re-dresses the console; the old casing
+     * comes back. With the casing it already wears, the click instead parts
+     * the console from the one beside it at the nearest edge, or joins them
+     * again (see {@link #toggleEdge}). Returns true if the item was one that
+     * dresses this console.
      */
     protected boolean applyCasing(ItemStack stack, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         ConsoleCasing casing = ConsoleCasing.byItemId(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
         if (casing == null || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
             return false;
-        if (panel.casing() == casing || level.isClientSide)
+        if (level.isClientSide)
             return true;
+        if (panel.casing() == casing) {
+            toggleEdge(level, pos, player, hit.getLocation());
+            return true;
+        }
         ConsoleCasing previous = panel.casing();
         panel.setCasing(casing);
         if (!player.getAbilities().instabuild) {
@@ -355,17 +514,208 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
 
     /** Items that act on the console itself rather than on a component. */
     private boolean useSpecialItem(ItemStack stack, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        boolean shut = doorsClosed(level.getBlockState(pos));
+        // a key aimed at the key switch it belongs to goes into the switch, not to a cabinet's lock
+        if (!shut && pick(level.getBlockState(pos), level, pos, player, hit)
+                .map(aimed -> aimed.element() instanceof dev.mccastle91.createcontrolling.panel.element.KeySwitchElement keyed
+                        && keyed.wants(stack, level.registryAccess())).orElse(false))
+            return false;
+        if (useKey(stack, level, pos, player))
+            return true;
+        // a locked cabinet is not dressed, glazed or parted from its neighbours
+        if (shut && !stack.isEmpty() && lockedAt(level, pos)) {
+            refuseLocked(level, pos, player);
+            return true;
+        }
+        // dressing the console takes a sneak-click, so that a dye or a casing in the hand
+        // while working the parts changes nothing by accident (see dresses); a copycat's
+        // block stays on a plain click (see dressesOnPlainClick)
+        if ((player.isShiftKeyDown() && dresses(stack, level, pos, hit)) || dressesOnPlainClick(stack, level, pos, hit)) {
+            if (stack.is(net.minecraft.world.item.Items.GLASS_PANE)) {
+                if (!level.isClientSide)
+                    toggleWindow(level, pos, player, stack);
+                return true;
+            }
+            // behind shut doors only the outside can be worked on
+            if (!shut && applyPlateDye(stack, level, pos, player))
+                return true;
+            if (applyCasing(stack, level, pos, player, hit))
+                return true;
+        }
+        // any other click on a shut cabinet opens it
+        if (shut)
+            return false;
         if (stack.getItem() instanceof PanelBlueprintItem) {
             PanelBlueprintItem.useOnPanel(stack, level, pos, player);
             return true;
         }
-        if (applyPlateDye(stack, level, pos, player))
-            return true;
-        return applyCasing(stack, level, pos, player, hit);
+        return false;
     }
 
     /**
-     * Right-click with a dye paints the face plate that colour; gray dye puts
+     * Whether a sneak-click with this item changes the console's look: a dye
+     * (the plate), a casing (the body, or the join at an edge), a glass pane
+     * on a cabinet (its doors). The game doesn't pass a sneaking click with
+     * an item in hand to the block; for these items the mod asks it to (see
+     * {@code CreateControllingMod.onRightClickBlock}).
+     */
+    public boolean dresses(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
+        if (stack.isEmpty())
+            return false;
+        if (stack.is(net.minecraft.world.item.Items.GLASS_PANE) || stack.getItem() instanceof KeyItem)
+            return cabinet() != null;
+        return net.minecraft.world.item.DyeColor.getColor(stack) != null
+                || ConsoleCasing.byItemId(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()) != null;
+    }
+
+    /**
+     * Whether a plain click with this item acts on the console itself rather
+     * than on the part under it. Nothing does on an ordinary console; a
+     * copycat console takes its block this way.
+     */
+    public boolean dressesOnPlainClick(ItemStack stack, Level level, BlockPos pos, BlockHitResult hit) {
+        // a key works the cabinet's lock, whatever part is under the crosshair
+        return cabinet() != null && (stack.getItem() instanceof KeyItem
+                || stack.getItem() instanceof dev.mccastle91.createcontrolling.item.KeyRingItem);
+    }
+
+    // --- Locks ---------------------------------------------------------------
+
+    /** Obsidian's: what a locked cabinet is like to break for someone without its key. */
+    private static final float LOCKED_HARDNESS = 50f;
+    private static final float LOCKED_BLAST_RESISTANCE = 1200f;
+
+    /** Whether the cabinet at {@code pos}, or one joined to it (they open as one), is locked. */
+    public static boolean lockedAt(Level level, BlockPos pos) {
+        if (!level.getBlockState(pos).hasProperty(OPEN))
+            return false;
+        if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel && panel.locked())
+            return true;
+        for (PanelBlockEntity cabinet : joinedConsoles(level, pos, MAX_DOOR_GROUP))
+            if (cabinet.locked())
+                return true;
+        return false;
+    }
+
+    /** Whether the player has, in the off hand or on a worn Key Ring, the key of every locked cabinet joined into the one at {@code pos}. */
+    public static boolean wearsKeys(Level level, BlockPos pos, Player player) {
+        for (PanelBlockEntity cabinet : joinedConsoles(level, pos, MAX_DOOR_GROUP))
+            if (cabinet.locked() && !KeyItem.ready(player, cabinet.lockId()))
+                return false;
+        return true;
+    }
+
+    /** Tells a player the cabinet is locked, with a locked chest's rattle. Server side. */
+    public static void refuseLocked(Level level, BlockPos pos, @org.jetbrains.annotations.Nullable Player player) {
+        if (level.isClientSide)
+            return;
+        tell(player, "locked");
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.CHEST_LOCKED,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1f);
+    }
+
+    /**
+     * A click with a key on a cabinet; true if the item was a key and this is
+     * a cabinet. On a cabinet without a lock it fits one: a blank key is cut
+     * to the new lock, a cut key gets a lock that it (and every copy of it)
+     * already works. On a cabinet with a lock, its key locks it (shutting the
+     * doors) and unlocks it (opening them); a sneak-click with the key on an
+     * unlocked cabinet takes the lock out. Any other key is refused, a blank
+     * one too: keys are copied from a key, never from a lock. Cabinets joined
+     * into one are worked together, each by the keys that fit it.
+     */
+    public boolean useKey(ItemStack stack, Level level, BlockPos pos, Player player) {
+        boolean ring = stack.getItem() instanceof dev.mccastle91.createcontrolling.item.KeyRingItem;
+        if (cabinet() == null || !(ring || stack.getItem() instanceof KeyItem)
+                || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+            return false;
+        if (level.isClientSide)
+            return true;
+        // a ring works a lock with the key on it that fits; it fits no new lock and takes none out
+        if (ring && !panel.hasLock()) {
+            tell(player, "ring_no_lock");
+            return true;
+        }
+        java.util.UUID cut = !ring ? KeyItem.cut(stack)
+                : dev.mccastle91.createcontrolling.item.KeyRingItem.holds(stack, panel.lockId(), level.registryAccess())
+                ? panel.lockId() : null;
+        java.util.List<PanelBlockEntity> group = joinedConsoles(level, pos, MAX_DOOR_GROUP);
+        float pitch;
+        if (!panel.hasLock()) {
+            if (cut == null) {
+                cut = java.util.UUID.randomUUID();
+                if (stack.getCount() == 1) {
+                    KeyItem.setCut(stack, cut);
+                } else {
+                    ItemStack key = stack.copy();
+                    key.setCount(1);
+                    stack.shrink(1);
+                    KeyItem.setCut(key, cut);
+                    player.getInventory().placeItemBackInInventory(key);
+                }
+                tell(player, "lock_fitted_cut");
+            } else {
+                tell(player, "lock_fitted");
+            }
+            for (PanelBlockEntity cabinet : group)
+                if (cabinet.cabinet() != null && !cabinet.hasLock())
+                    cabinet.setLock(cut);
+            pitch = 1.4f;
+        } else if (!panel.lockId().equals(cut)) {
+            tell(player, ring ? "ring_no_fit" : cut == null ? "key_blank_refused" : "key_wrong");
+            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.CHEST_LOCKED,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1f);
+            return true;
+        } else if (panel.locked()) {
+            for (PanelBlockEntity cabinet : group)
+                if (cut.equals(cabinet.lockId()))
+                    cabinet.setLocked(false);
+            tell(player, "unlocked");
+            setDoors(level, pos, true, true);
+            pitch = 1.2f;
+        } else if (player.isShiftKeyDown() && !ring) {
+            for (PanelBlockEntity cabinet : group)
+                if (cut.equals(cabinet.lockId()))
+                    cabinet.setLock(null);
+            tell(player, "lock_removed");
+            pitch = 0.7f;
+        } else {
+            setDoors(level, pos, false);
+            for (PanelBlockEntity cabinet : group)
+                if (cut.equals(cabinet.lockId()))
+                    cabinet.setLocked(true);
+            tell(player, "locked_now");
+            pitch = 0.9f;
+        }
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.TRIPWIRE_CLICK_ON,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.9f, pitch);
+        return true;
+    }
+
+    /** Locked, a cabinet is as slow to break as obsidian for anyone who doesn't carry its key. */
+    @Override
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        float progress = super.getDestroyProgress(state, player, level, pos);
+        if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel && panel.locked()
+                && !KeyItem.holds(player, panel.lockId())) {
+            float hardness = state.getDestroySpeed(level, pos);
+            if (hardness > 0 && hardness < LOCKED_HARDNESS)
+                progress *= hardness / LOCKED_HARDNESS;
+        }
+        return progress;
+    }
+
+    /** And it stands up to a blast like obsidian. */
+    @Override
+    public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos,
+                                        net.minecraft.world.level.Explosion explosion) {
+        if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel && panel.locked())
+            return LOCKED_BLAST_RESISTANCE;
+        return super.getExplosionResistance(state, level, pos, explosion);
+    }
+
+    /**
+     * Sneak-click with a dye paints the face plate that colour; gray dye puts
      * the standard plate back. One dye is used up, unless the plate already
      * has that colour. Returns true if the item was a dye.
      */
@@ -382,16 +732,92 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
         return true;
     }
 
+    /**
+     * Opens or shuts the cabinet at {@code pos} and every cabinet joined to
+     * it, with one sound. Server side; does nothing on a block without doors.
+     */
+    public static void setDoors(Level level, BlockPos pos, boolean open) {
+        setDoors(level, pos, open, false);
+    }
+
+    /** @param withKey whether whoever opens them has the key: locked doors open to nothing else */
+    public static void setDoors(Level level, BlockPos pos, boolean open, boolean withKey) {
+        if (level.isClientSide || !level.getBlockState(pos).hasProperty(OPEN))
+            return;
+        if (open && !withKey && lockedAt(level, pos))
+            return;
+        boolean any = false;
+        for (PanelBlockEntity cabinet : joinedConsoles(level, pos, MAX_DOOR_GROUP)) {
+            BlockState state = cabinet.getBlockState();
+            if (!state.hasProperty(OPEN) || state.getValue(OPEN) == open)
+                continue;
+            // the recess is too shallow for a guarded switch's lid standing open: the doors push it shut
+            if (!open)
+                cabinet.closeGuards();
+            level.setBlock(cabinet.getBlockPos(), state.setValue(OPEN, open), Block.UPDATE_ALL);
+            any = true;
+        }
+        if (any)
+            level.playSound(null, pos, open ? net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN
+                    : net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1.15f);
+    }
+
+    /**
+     * A glass pane on a cabinet glazes its doors, so what is inside shows
+     * while they are shut; on glazed doors it takes the glass out again and
+     * hands the pane back. Server side. Returns false on anything but a cabinet.
+     */
+    public boolean toggleWindow(Level level, BlockPos pos, @org.jetbrains.annotations.Nullable Player player, ItemStack pane) {
+        if (level.isClientSide || cabinet() == null || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+            return false;
+        boolean glazed = !panel.windowed();
+        panel.setWindowed(glazed);
+        level.playSound(null, pos, glazed ? net.minecraft.sounds.SoundEvents.GLASS_PLACE
+                : net.minecraft.sounds.SoundEvents.ITEM_FRAME_REMOVE_ITEM,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1f);
+        if (player != null && !player.getAbilities().instabuild) {
+            if (glazed)
+                pane.shrink(1);
+            else
+                player.getInventory().placeItemBackInInventory(new ItemStack(net.minecraft.world.item.Items.GLASS_PANE));
+        }
+        return true;
+    }
+
+    /** Whether a click on an open cabinet landed on its rim or on a door leaf: that shuts it. */
+    private static boolean hitsFrame(BlockState state, CabinetKind cabinet, DoorStyle doors, BlockPos pos, BlockHitResult hit) {
+        Vec3 local = hit.getLocation().subtract(Vec3.atLowerCornerOf(pos));
+        Vec3 onFace = PanelFaceGeometry.of(state, cabinet.shape()).toFace(local);
+        return CabinetGeometry.onFrame(cabinet, doors, CabinetGeometry.Joins.of(state), onFace.x, onFace.y, onFace.z);
+    }
+
+    /** The part under the player's crosshair, if any. */
+    private static Optional<ConsolePicker.Pick> pick(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (!(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
+            return Optional.empty();
+        Vec3 origin = Vec3.atLowerCornerOf(pos);
+        // on a physics vehicle the console is in a space of its own; the eye and the hit have to be in it
+        Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(level, pos, player).subtract(origin);
+        Vec3 direction = dev.mccastle91.createcontrolling.util.BlockSpace.point(level, pos, hitResult.getLocation()).subtract(origin).subtract(eye);
+        return ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction);
+    }
+
     private InteractionResult interact(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         boolean sneaking = player.isShiftKeyDown();
-        Optional<ConsolePicker.Pick> pick = Optional.empty();
-        if (level.getBlockEntity(pos) instanceof PanelBlockEntity panel) {
-            Vec3 origin = Vec3.atLowerCornerOf(pos);
-            // on a physics vehicle the console is in a space of its own; the eye and the hit have to be in it
-            Vec3 eye = dev.mccastle91.createcontrolling.util.BlockSpace.eye(level, pos, player).subtract(origin);
-            Vec3 direction = dev.mccastle91.createcontrolling.util.BlockSpace.point(level, pos, hitResult.getLocation()).subtract(origin).subtract(eye);
-            pick = ConsolePicker.pick(state, panel.shape(), panel.getLayout(), eye, direction);
+        // a shut cabinet does one thing: it opens
+        if (doorsClosed(state)) {
+            // locked, it opens only to someone with its key in the off hand or on a worn ring
+            // (and stays locked: shut again, it is shut to the rest)
+            if (!lockedAt(level, pos))
+                setDoors(level, pos, true);
+            else if (wearsKeys(level, pos, player))
+                setDoors(level, pos, true, true);
+            else
+                refuseLocked(level, pos, player);
+            return InteractionResult.sidedSuccess(level.isClientSide);
         }
+        Optional<ConsolePicker.Pick> pick = pick(state, level, pos, player, hitResult);
 
         // Edit mode: sneak-use opens the designer (client screen), unless the
         // crosshair is on a component that takes sneak-clicks (knobs, sliders, guarded switches)
@@ -400,13 +826,18 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
                 CCClientHooks.OPEN_DESIGNER.accept(pos);
             return InteractionResult.SUCCESS;
         }
+        CabinetKind cabinet = cabinet();
+        if (pick.isEmpty() && cabinet != null && hitsFrame(state, cabinet, doorsAt(level, pos), pos, hitResult)) {
+            setDoors(level, pos, false);
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (pick.isEmpty() || !(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
             return InteractionResult.PASS;
 
         // Play mode: the component under the crosshair acts, server-side
         if (!level.isClientSide) {
             ConsolePicker.Pick hit = pick.get();
-            panel.clickElement(hit.element().id(), hit.zone(), hit.localX(), hit.localY(), sneaking);
+            panel.clickElement(hit.element().id(), hit.zone(), hit.localX(), hit.localY(), sneaking, player);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

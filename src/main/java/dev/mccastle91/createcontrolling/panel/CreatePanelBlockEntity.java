@@ -33,6 +33,10 @@ public class CreatePanelBlockEntity extends PanelBlockEntity implements IHaveGog
     public static final ModelProperty<ConsoleCasing> CASING_PROPERTY = new ModelProperty<>();
     public static final ModelProperty<BlockState> MATERIAL_PROPERTY = new ModelProperty<>();
     public static final ModelProperty<net.minecraft.world.item.DyeColor> PLATE_PROPERTY = new ModelProperty<>();
+    public static final ModelProperty<DoorStyle> DOORS_PROPERTY = new ModelProperty<>();
+    public static final ModelProperty<Boolean> WINDOW_PROPERTY = new ModelProperty<>();
+    /** Whether a lock is fitted: the doors then show its plate. */
+    public static final ModelProperty<Boolean> LOCK_PROPERTY = new ModelProperty<>();
 
     private static final int MAX_GOGGLE_LINES = 8;
     /**
@@ -53,6 +57,9 @@ public class CreatePanelBlockEntity extends PanelBlockEntity implements IHaveGog
                 .with(CASING_PROPERTY, casing())
                 .with(MATERIAL_PROPERTY, material())
                 .with(PLATE_PROPERTY, plateColor())
+                .with(DOORS_PROPERTY, doorStyle())
+                .with(WINDOW_PROPERTY, windowed())
+                .with(LOCK_PROPERTY, hasLock())
                 .build();
     }
 
@@ -90,7 +97,7 @@ public class CreatePanelBlockEntity extends PanelBlockEntity implements IHaveGog
                 tooltip.add(indented(Component.literal("...").withStyle(ChatFormatting.DARK_GRAY)));
                 break;
             }
-            int strength = transmitter ? element.transmittedStrength() : element.displayStrength();
+            int strength = transmitter ? element.outputStrength() : element.displayStrength();
             MutableComponent line = Component.literal(transmitter ? "→ " : "← ")
                     .withStyle(transmitter ? ChatFormatting.GOLD : ChatFormatting.AQUA)
                     .append(Component.translatable("gui.create_controlling.element." + element.type().langId())

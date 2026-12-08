@@ -67,9 +67,11 @@ public final class CreateControllingClient {
         modEventBus.addListener(CreateControllingClient::registerRenderers);
         modEventBus.addListener(CreateControllingClient::swapConsoleModels);
         modEventBus.addListener(CreateControllingClient::registerBlockColors);
+        modEventBus.addListener(CreateControllingClient::registerItemColors);
         modEventBus.addListener(CreateControllingClient::registerReloadListeners);
         //? if neoforge {
         NeoForge.EVENT_BUS.addListener(CreateControllingClient::onMouseScroll);
+        NeoForge.EVENT_BUS.addListener(CabinetDoors::onUseKey);
         NeoForge.EVENT_BUS.addListener(AnalogDrag::onUseKey);
         NeoForge.EVENT_BUS.addListener(CreateControllingClient::onHighlight);
         NeoForge.EVENT_BUS.addListener(ContraptionConsoles::onRenderStage);
@@ -77,6 +79,7 @@ public final class CreateControllingClient {
         //?} else {
         /*MinecraftForge.EVENT_BUS.addListener(CreateControllingClient::onPlaySound);
         MinecraftForge.EVENT_BUS.addListener(CreateControllingClient::onMouseScroll);
+        MinecraftForge.EVENT_BUS.addListener(CabinetDoors::onUseKey);
         MinecraftForge.EVENT_BUS.addListener(AnalogDrag::onUseKey);
         MinecraftForge.EVENT_BUS.addListener(CreateControllingClient::onHighlight);
         MinecraftForge.EVENT_BUS.addListener(ContraptionConsoles::onRenderStage);
@@ -90,6 +93,15 @@ public final class CreateControllingClient {
                 CCContent.PANEL_BLUEPRINT.get(),
                 McCompat.id(dev.mccastle91.createcontrolling.CreateControlling.MOD_ID, "filled"),
                 (stack, level, entity, seed) -> PanelBlueprintItem.partCount(stack) > 0 ? 1f : 0f));
+        // and a key's whether it is cut
+        event.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(
+                CCContent.KEY.get(),
+                McCompat.id(dev.mccastle91.createcontrolling.CreateControlling.MOD_ID, "cut"),
+                (stack, level, entity, seed) -> dev.mccastle91.createcontrolling.item.KeyItem.cut(stack) != null ? 1f : 0f));
+        event.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(
+                CCContent.KEY.get(),
+                McCompat.id(dev.mccastle91.createcontrolling.CreateControlling.MOD_ID, "dyed"),
+                (stack, level, entity, seed) -> dev.mccastle91.createcontrolling.item.KeyItem.color(stack) != null ? 1f : 0f));
     }
 
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -104,8 +116,8 @@ public final class CreateControllingClient {
     private static void swapConsoleModels(ModelEvent.ModifyBakingResult event) {
         @SuppressWarnings({ "unchecked", "rawtypes" })
         Map<Object, BakedModel> models = (Map) event.getModels();
-        swapModelsOf(models, CCContent.CONTROL_PANEL.get());
-        swapModelsOf(models, CCContent.COPYCAT_CONTROL_PANEL.get());
+        for (PanelBlock console : CCContent.consoles())
+            swapModelsOf(models, console);
     }
 
     private static void swapModelsOf(Map<Object, BakedModel> models, PanelBlock block) {
@@ -120,14 +132,14 @@ public final class CreateControllingClient {
             if (model != original) {
                 // all states share one JSON model, so one generator (and one cache)
                 original = model;
-                console = new ConsoleBakedModel(model, casing);
+                console = new ConsoleBakedModel(model, casing, block.cabinet());
             }
             models.put(location, console);
         }
         ModelResourceLocation item = new ModelResourceLocation(BuiltInRegistries.ITEM.getKey(block.asItem()), "inventory");
         BakedModel itemModel = models.get(item);
         if (itemModel != null)
-            models.put(item, new ConsoleBakedModel(itemModel, casing));
+            models.put(item, new ConsoleBakedModel(itemModel, casing, block.cabinet()));
     }
 
     /** Colours and window textures a resource pack may have changed are read again on every reload. */
@@ -136,13 +148,22 @@ public final class CreateControllingClient {
     }
 
     /** A copycat console is tinted as the block it copies is (grass, leaves, water). */
+    /** A dyed key's bow is a second layer of its icon, tinted with the dye. */
+    private static void registerItemColors(RegisterColorHandlersEvent.Item event) {
+        event.register((stack, layer) -> {
+            net.minecraft.world.item.DyeColor dye = dev.mccastle91.createcontrolling.item.KeyItem.color(stack);
+            return layer == 1 && dye != null ? McCompat.dyeRgb(dye) : -1;
+        }, CCContent.KEY.get());
+    }
+
     private static void registerBlockColors(RegisterColorHandlersEvent.Block event) {
         event.register((state, level, pos, tintIndex) -> {
             if (level != null && pos != null && level.getBlockEntity(pos) instanceof PanelBlockEntity panel
                     && panel.material() != null)
                 return Minecraft.getInstance().getBlockColors().getColor(panel.material(), level, pos, tintIndex);
             return -1;
-        }, CCContent.COPYCAT_CONTROL_PANEL.get());
+        }, CCContent.COPYCAT_CONTROL_PANEL.get(), CCContent.COPYCAT_SURFACE_CABINET.get(),
+                CCContent.COPYCAT_EMBEDDED_CABINET.get());
     }
 
     /** With part sounds switched off in the client config, the parts' sound events are dropped before they play. */

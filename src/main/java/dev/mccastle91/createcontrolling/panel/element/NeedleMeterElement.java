@@ -10,6 +10,11 @@ public class NeedleMeterElement extends ReceiverElement {
         super(type);
     }
 
+    @Override
+    public boolean invertible() {
+        return true;
+    }
+
     /** Needle angle for a strength, degrees clockwise from straight up. */
     public static float angleFor(int strength) {
         return -HALF_SWEEP + strength / 15f * 2 * HALF_SWEEP;

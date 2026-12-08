@@ -103,6 +103,16 @@ class GameTestStructureGenerator {
         display.block(1, 1, 3, "create:cuckoo_clock", "facing", "north");
         display.block(1, 2, 3, "create:display_link", "facing", "up", "powered", "false");
         display.write("control_panel_display");
+
+        // Cabinets: a Console Cabinet on a wall, doors to the camera
+        PonderSchematic cabinet = new PonderSchematic();
+        cabinet.block(2, 1, 3, "create:brass_casing");
+        cabinet.block(2, 2, 3, "create:brass_casing");
+        CompoundTag nbt = new CompoundTag();
+        nbt.putString("id", "create_controlling:control_panel");
+        nbt.putString("Casing", "andesite");
+        cabinet.block(2, 2, 2, "create_controlling:surface_cabinet", "face", "wall", "facing", "north").put("nbt", nbt);
+        cabinet.write("cabinet");
     }
 
     /** A structure template under construction: a checkered 5x5 floor plus whatever is added. */

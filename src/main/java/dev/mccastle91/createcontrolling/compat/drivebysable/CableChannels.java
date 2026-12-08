@@ -19,6 +19,7 @@ public final class CableChannels {
     private static final Map<String, String> NAMES = Map.ofEntries(
             Map.entry("button", "Push Button"),
             Map.entry("covered_switch", "Guarded Switch"),
+            Map.entry("key_switch", "Key Switch"),
             Map.entry("slider_h", "Slider"),
             Map.entry("slider_v", "Slider"),
             Map.entry("lamp", "Indicator Lamp"),

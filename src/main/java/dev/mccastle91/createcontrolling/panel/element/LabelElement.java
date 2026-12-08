@@ -24,6 +24,7 @@ public class LabelElement extends PanelElement {
     public static final String TAG_WIDTH = "Width";
     public static final String TAG_WRAP = "Wrap";
     public static final String TAG_LINES = "Lines";
+    public static final String TAG_GLOW = "Glow";
 
     public static final int MAX_TEXT_LENGTH = 64;
     public static final int DEFAULT_COLOR = 0xEDE4D4; // warm off-white, Create-ish
@@ -54,6 +55,8 @@ public class LabelElement extends PanelElement {
     private float labelWidth = DEFAULT_WIDTH;
     private boolean wrap;
     private int lines = 1;
+    /** Drawn at full brightness whatever the light at the console, like a sign's text under glow ink. */
+    private boolean glowing;
 
     public LabelElement(PanelElementType<? extends LabelElement> type) {
         super(type);
@@ -151,6 +154,14 @@ public class LabelElement extends PanelElement {
         reclamp();
     }
 
+    public boolean glowing() {
+        return glowing;
+    }
+
+    public void setGlowing(boolean glowing) {
+        this.glowing = glowing;
+    }
+
     public Alignment alignment() {
         return alignment;
     }
@@ -170,6 +181,8 @@ public class LabelElement extends PanelElement {
             tag.putBoolean(TAG_WRAP, true);
             tag.putInt(TAG_LINES, lines);
         }
+        if (glowing)
+            tag.putBoolean(TAG_GLOW, true);
     }
 
     @Override
@@ -181,5 +194,6 @@ public class LabelElement extends PanelElement {
         setLabelWidth(tag.contains(TAG_WIDTH) ? tag.getFloat(TAG_WIDTH) : DEFAULT_WIDTH);
         setWrap(tag.getBoolean(TAG_WRAP));
         setLines(tag.contains(TAG_LINES) ? tag.getInt(TAG_LINES) : 1);
+        glowing = tag.getBoolean(TAG_GLOW);
     }
 }

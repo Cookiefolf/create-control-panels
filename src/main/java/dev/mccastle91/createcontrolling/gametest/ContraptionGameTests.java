@@ -272,10 +272,11 @@ public class ContraptionGameTests {
     public void floorButtonCallsTheCabin(GameTestHelper helper) {
         FloorButtonElement ground = PanelElements.FLOOR_BUTTON.create();
         ground.setPos(2, 2);
-        ground.setFloor(1);
+        // Create numbers an unnamed shaft from 0 at the lowest floor
+        ground.setFloor(0);
         FloorButtonElement upper = PanelElements.FLOOR_BUTTON.create();
         upper.setPos(6, 2);
-        upper.setFloor(2);
+        upper.setFloor(1);
         FloorReadoutElement readout = PanelElements.FLOOR_READOUT.create();
         readout.setPos(2, 11);
         ActorSwitchElement selector = PanelElements.ACTOR_SWITCH.create();
@@ -354,7 +355,89 @@ public class ContraptionGameTests {
      * wall console on it carrying {@code parts}, an Elevator Contact for it to
      * stop at, the pulley and its motor, and two of Create's links to the side.
      */
+    /**
+     * A cabinet rides like any console: locked, it is taken along and stays
+     * locked; its doors open and shut by a click, to its key only while locked.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400)
+    public void cabinetOnAnElevatorOpensToItsKey(GameTestHelper helper) {
+        SwitchElement toggle = PanelElements.TOGGLE_SWITCH.create();
+        toggle.setPos(7, 6);
+        build(helper, CCContent.SURFACE_CABINET.getDefaultState(), toggle);
+        PanelBlockEntity placed = console(helper);
+        java.util.UUID cut = java.util.UUID.randomUUID();
+        placed.setLock(cut);
+        placed.setLocked(true);
+        net.minecraft.world.item.ItemStack key = new net.minecraft.world.item.ItemStack(CCContent.KEY.get());
+        dev.mccastle91.createcontrolling.item.KeyItem.setCut(key, cut);
+        BlockPos local = CONSOLE.subtract(CABIN);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    if (pulley(helper).getSpeed() == 0)
+                        throw new GameTestAssertException("The motor has not reached the elevator pulley yet");
+                })
+                .thenExecute(() -> pulley(helper).clicked())
+                .thenWaitUntil(() -> {
+                    if (!elevator(helper).getContraption().getBlocks().containsKey(local))
+                        throw new GameTestAssertException("The locked cabinet was not taken along");
+                })
+                .thenExecuteAfter(2, () -> {
+                    AbstractContraptionEntity entity = elevator(helper);
+                    //? if >=1.21 {
+                    Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+                    //?} else {
+                    /*Player player = helper.makeMockPlayer();
+                    *///?}
+                    Vec3 beside = Vec3.atCenterOf(helper.absolutePos(CONSOLE.south()));
+                    player.setPos(beside.x, beside.y - 0.5, beside.z);
+                    java.util.function.BooleanSupplier open = () -> entity.getContraption().getBlocks().get(local).state()
+                            .getValue(dev.mccastle91.createcontrolling.panel.PanelBlock.OPEN);
+                    PanelBlockEntity riding = MovingConsole.at(entity, local).console();
+                    if (!riding.locked() || open.getAsBoolean())
+                        throw new GameTestAssertException("The cabinet should ride locked and shut");
+                    // no key: it stays shut, and its switch out of reach
+                    MovingConsole.click(player, entity.getId(), local, MovingConsole.DOORS, 0, 0, 0, false);
+                    MovingConsole.click(player, entity.getId(), local, toggle.id(), 0, 1f, 1f, false);
+                    if (open.getAsBoolean() || riding(helper, local, toggle).isOn())
+                        throw new GameTestAssertException("A locked cabinet on the elevator opened without its key");
+                    // the key in the off hand: the doors open, the lock stays
+                    player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, key);
+                    MovingConsole.click(player, entity.getId(), local, MovingConsole.DOORS, 0, 0, 0, false);
+                    if (!open.getAsBoolean() || !riding.locked() || !riding.getBlockState().getValue(dev.mccastle91.createcontrolling.panel.PanelBlock.OPEN))
+                        throw new GameTestAssertException("The key in the off hand did not open the riding cabinet");
+                    MovingConsole.click(player, entity.getId(), local, toggle.id(), 0, 1f, 1f, false);
+                    if (!riding(helper, local, toggle).isOn())
+                        throw new GameTestAssertException("The switch in the open cabinet did not work");
+                    if (!MovingConsole.at(entity, local).syncPayload(entity).tag().getBoolean(MovingConsole.TAG_DOORS_OPEN))
+                        throw new GameTestAssertException("The open doors are missing from the state sent to clients");
+                    // the key in the main hand: unlocks, then locks and shuts
+                    player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, key);
+                    MovingConsole.click(player, entity.getId(), local, MovingConsole.DOORS, 0, 0, 0, false);
+                    if (riding.locked() || !open.getAsBoolean())
+                        throw new GameTestAssertException("The key did not unlock the riding cabinet");
+                    MovingConsole.click(player, entity.getId(), local, MovingConsole.DOORS, 0, 0, 0, false);
+                    if (!riding.locked() || open.getAsBoolean())
+                        throw new GameTestAssertException("The key did not lock the riding cabinet");
+                })
+                // taken apart, the cabinet is back as it rode: shut, locked, switch on
+                .thenExecute(() -> pulley(helper).clicked())
+                .thenWaitUntil(() -> {
+                    PanelBlockEntity back = console(helper);
+                    if (!back.locked() || !back.doorsClosed() || !cut.equals(back.lockId()))
+                        throw new GameTestAssertException("The cabinet should come back from the elevator locked and shut");
+                    if (!(back.getLayout().elementById(toggle.id()).orElseThrow() instanceof SwitchElement on) || !on.isOn())
+                        throw new GameTestAssertException("The cabinet's switch should come back switched on");
+                })
+                .thenSucceed();
+    }
+
     private static PanelBlockEntity build(GameTestHelper helper, PanelElement... parts) {
+        return build(helper, CCContent.CONTROL_PANEL.getDefaultState(), parts);
+    }
+
+    private static PanelBlockEntity build(GameTestHelper helper, BlockState console, PanelElement... parts) {
         helper.setBlock(CABIN, AllBlocks.REDSTONE_CONTACT.getDefaultState()
                 .setValue(RedstoneContactBlock.FACING, Direction.NORTH));
         helper.setBlock(FLOOR_CONTACT, AllBlocks.ELEVATOR_CONTACT.getDefaultState()
@@ -363,7 +446,7 @@ public class ContraptionGameTests {
                 .setValue(ElevatorPulleyBlock.HORIZONTAL_FACING, Direction.NORTH));
         helper.setBlock(MOTOR, AllBlocks.CREATIVE_MOTOR.getDefaultState()
                 .setValue(CreativeMotorBlock.FACING, Direction.EAST));
-        helper.setBlock(CONSOLE, CCContent.CONTROL_PANEL.getDefaultState()
+        helper.setBlock(CONSOLE, console
                 .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.WALL)
                 .setValue(FaceAttachedHorizontalDirectionalBlock.FACING, Direction.SOUTH));
         PanelBlockEntity placed = console(helper);

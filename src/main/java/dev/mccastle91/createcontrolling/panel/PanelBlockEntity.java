@@ -50,6 +50,11 @@ public class PanelBlockEntity extends BlockEntity {
     public static final String TAG_DISPLAY_LINE = "L";
     public static final String TAG_DISPLAY_TEXT = "T";
     public static final String TAG_NAME = "Name";
+    public static final String TAG_DOORS = "Doors";
+    public static final String TAG_SEALED = "Sealed";
+    public static final String TAG_WINDOW = "Window";
+    public static final String TAG_LOCK = "Lock";
+    public static final String TAG_LOCKED = "Locked";
     public static final int MAX_NAME_LENGTH = 32;
 
     private PanelLayout layout = new PanelLayout();
@@ -66,6 +71,23 @@ public class PanelBlockEntity extends BlockEntity {
     /** The item that block was applied with; it comes back when the block is swapped or removed. */
     private net.minecraft.world.item.ItemStack materialItem = net.minecraft.world.item.ItemStack.EMPTY;
 
+    /**
+     * The edges a player has parted from the console beside them, one bit
+     * each in the order of {@code PanelBlock}'s edges (model n, s, w, e). An
+     * edge is parted if either console says so. Not kept on the console's item.
+     */
+    private int sealedEdges;
+
+    /** Whether a cabinet's doors are glazed: a frame around glass, which shows what is inside while they are shut. */
+    private boolean windowed;
+    /** The cut of the key that works this cabinet's lock; null while it has no lock. */
+    @org.jetbrains.annotations.Nullable
+    private java.util.UUID lockId;
+    private boolean locked;
+
+    /** How a cabinet is shut; an ordinary console has no doors and never saves this. */
+    private DoorStyle doorStyle = DoorStyle.DEFAULT;
+
     /** Live network connections, one per linkable element; server only. */
     private final Map<UUID, LinkPort> linkPorts = new HashMap<>();
 
@@ -78,7 +100,8 @@ public class PanelBlockEntity extends BlockEntity {
 
     public PanelBlockEntity(BlockEntityType<? extends PanelBlockEntity> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
-        shape = ConsoleShape.defaultFor(attachFace(state));
+        CabinetKind cabinet = PanelBlock.cabinetOf(state);
+        shape = cabinet != null ? cabinet.shape() : ConsoleShape.defaultFor(attachFace(state));
         ConsoleCasing fixed = fixedCasing();
         if (fixed != null)
             casing = fixed;
@@ -138,6 +161,8 @@ public class PanelBlockEntity extends BlockEntity {
      * {@link ConsoleShape#forFace}). Returns true if the shape changed (caller syncs).
      */
     public boolean setShape(ConsoleShape newShape) {
+        if (cabinet() != null)
+            return false; // a cabinet is always flat, at its own depth
         ConsoleShape target = newShape.forFace(attachFace(getBlockState()));
         if (target.equals(shape))
             return false;
@@ -149,6 +174,108 @@ public class PanelBlockEntity extends BlockEntity {
 
     public ConsoleCasing casing() {
         return casing;
+    }
+
+    /** Whether this console keeps the given edge (0-3: model n, s, w, e) from joining its neighbour. */
+    public boolean edgeSealed(int edge) {
+        return (sealedEdges & 1 << edge) != 0;
+    }
+
+    /** Parts an edge from its neighbour or lets it join again; the caller refreshes the connections. */
+    public void setEdgeSealed(int edge, boolean sealed) {
+        int updated = sealed ? sealedEdges | 1 << edge : sealedEdges & ~(1 << edge);
+        if (updated == sealedEdges)
+            return;
+        sealedEdges = updated;
+        setChanged();
+        syncToClients();
+    }
+
+    /** The cabinet this console is, or null for an ordinary one. */
+    @org.jetbrains.annotations.Nullable
+    public CabinetKind cabinet() {
+        return PanelBlock.cabinetOf(getBlockState());
+    }
+
+    /** Whether this is a cabinet with its doors shut: its parts are out of reach. */
+    public boolean doorsClosed() {
+        return PanelBlock.doorsClosed(getBlockState());
+    }
+
+    public DoorStyle doorStyle() {
+        return doorStyle;
+    }
+
+    /** Changes how a cabinet is shut; true if that changed anything. */
+    public boolean setDoorStyle(DoorStyle style) {
+        if (cabinet() == null || style == doorStyle)
+            return false;
+        doorStyle = style;
+        invalidateShapes();
+        setChanged();
+        syncToClients();
+        // which cabinets join depends on their doors
+        refreshNeighbourConnections();
+        return true;
+    }
+
+    public boolean windowed() {
+        return windowed;
+    }
+
+    /** Glazes a cabinet's doors or takes the glass out; true if that changed anything. */
+    public boolean setWindowed(boolean windowed) {
+        if (cabinet() == null || windowed == this.windowed)
+            return false;
+        this.windowed = windowed;
+        setChanged();
+        syncToClients();
+        return true;
+    }
+
+    /** The cut a key needs to work this cabinet's lock, or null if it has no lock. */
+    @org.jetbrains.annotations.Nullable
+    public java.util.UUID lockId() {
+        return lockId;
+    }
+
+    public boolean hasLock() {
+        return lockId != null;
+    }
+
+    /** Whether the cabinet is locked: its doors stay shut, and nothing about it can be changed. */
+    public boolean locked() {
+        return locked && lockId != null;
+    }
+
+    /** Fits a lock for keys of this cut, or takes the lock out (null); true if that changed anything. */
+    public boolean setLock(@org.jetbrains.annotations.Nullable java.util.UUID cut) {
+        if (cabinet() == null || java.util.Objects.equals(cut, lockId))
+            return false;
+        lockId = cut;
+        if (cut == null)
+            locked = false;
+        setChanged();
+        syncToClients();
+        return true;
+    }
+
+    /** Locks or unlocks a cabinet that has a lock; true if that changed anything. */
+    public boolean setLocked(boolean locked) {
+        if (lockId == null || locked == this.locked)
+            return false;
+        this.locked = locked;
+        setChanged();
+        syncToClients();
+        return true;
+    }
+
+    /** Shuts the lid of every guarded switch, as a hand would: a cabinet's doors do it as they shut. */
+    public void closeGuards() {
+        for (PanelElement element : layout.elements())
+            if (element instanceof dev.mccastle91.createcontrolling.panel.element.CoveredSwitchElement guarded
+                    && guarded.setGuardOpen(false))
+                onElementStateChanged(element);
     }
 
     public String name() {
@@ -322,7 +449,7 @@ public class PanelBlockEntity extends BlockEntity {
     public net.minecraft.world.phys.shapes.VoxelShape selectionShape() {
         var cached = selectionShape;
         if (cached == null)
-            selectionShape = cached = ConsoleShapes.selection(getBlockState(), shape, layout);
+            selectionShape = cached = ConsoleShapes.selection(getBlockState(), shape, layout, doorStyle);
         return cached;
     }
 
@@ -390,7 +517,7 @@ public class PanelBlockEntity extends BlockEntity {
                 continue;
             LinkPort port = CCLink.PLATFORM.createPort(level, this::placeInWorld,
                     element.frequency(), element.isReceiver(),
-                    element::transmittedStrength,
+                    element::outputStrength,
                     strength -> onStrengthReceived(element, strength),
                     this::linkAlive);
             linkPorts.put(element.id(), port);
@@ -446,8 +573,15 @@ public class PanelBlockEntity extends BlockEntity {
 
     /** As above, on one of the element's click zones (see {@link PanelElement#pickBoxes}). */
     public boolean clickElement(UUID elementId, int zone, float localX, float localY, boolean sneaking) {
+        return clickElement(elementId, zone, localX, localY, sneaking, null);
+    }
+
+    /** As above, by a player: a key switch turns only for one with its key. */
+    public boolean clickElement(UUID elementId, int zone, float localX, float localY, boolean sneaking,
+                                @org.jetbrains.annotations.Nullable Player actor) {
         PanelElement element = layout.elementById(elementId).orElse(null);
-        if (element == null || !element.takesClicks() || !element.click(zone, localX, localY, sneaking))
+        if (doorsClosed() || element == null || !element.takesClicks()
+                || !element.click(zone, localX, localY, sneaking, actor))
             return false;
         onElementStateChanged(element);
         return true;
@@ -459,6 +593,8 @@ public class PanelBlockEntity extends BlockEntity {
      * the control hears each step from their own client as it happens.
      */
     public boolean setAnalogValue(UUID elementId, int value, @org.jetbrains.annotations.Nullable Player actor) {
+        if (doorsClosed() && actor != null)
+            return false; // no hand reaches a knob behind shut doors
         if (!(layout.elementById(elementId).orElse(null) instanceof AnalogElement analog) || !analog.turnTo(value))
             return false;
         playSound(analog, actor);
@@ -536,7 +672,7 @@ public class PanelBlockEntity extends BlockEntity {
     public static int signalOf(PanelElement element) {
         if (element instanceof dev.mccastle91.createcontrolling.panel.element.ReceiverElement receiver)
             return receiver.receivedStrength();
-        return element.isTransmitter() ? element.transmittedStrength() : element.displayStrength();
+        return element.isTransmitter() ? element.outputStrength() : element.displayStrength();
     }
 
     public static void addSignalListener(SignalListener listener) {
@@ -577,7 +713,8 @@ public class PanelBlockEntity extends BlockEntity {
             return false;
         strength = Math.max(0, Math.min(15, strength));
         if (element.isTransmitter()) {
-            if (element.operate(strength))
+            // an inverted control is set the other way round, so that it sends what was asked for
+            if (element.operate(element.inverted() ? PanelElement.flip(strength) : strength))
                 onElementStateChanged(element);
             return true;
         }
@@ -778,6 +915,16 @@ public class PanelBlockEntity extends BlockEntity {
             tag.putString(TAG_PLATE, plateColor.getName());
         if (!name.isEmpty())
             tag.putString(TAG_NAME, name);
+        if (cabinet() != null)
+            tag.putString(TAG_DOORS, doorStyle.id());
+        if (windowed)
+            tag.putBoolean(TAG_WINDOW, true);
+        // the lock stays with the cabinet as an item too: picked up locked, it is set down locked
+        if (lockId != null) {
+            tag.putUUID(TAG_LOCK, lockId);
+            if (locked)
+                tag.putBoolean(TAG_LOCKED, true);
+        }
         if (material != null) {
             tag.put(TAG_MATERIAL, net.minecraft.nbt.NbtUtils.writeBlockState(material));
             if (!materialItem.isEmpty())
@@ -787,6 +934,8 @@ public class PanelBlockEntity extends BlockEntity {
         // by a contraption is rebuilt from this data, and no Display Link reaches it there
         if (savingToItem)
             return;
+        if (sealedEdges != 0)
+            tag.putInt(TAG_SEALED, sealedEdges);
         ListTag lines = new ListTag();
         displayLines.forEach((line, text) -> {
             CompoundTag entry = new CompoundTag();
@@ -812,12 +961,26 @@ public class PanelBlockEntity extends BlockEntity {
         ConsoleCasing previousCasing = casing;
         BlockState previousMaterial = material;
         net.minecraft.world.item.DyeColor previousPlate = plateColor;
+        // every full save and update tag of a cabinet carries its doors
+        // every full save and update tag carries the parted edges when there are any
+        sealedEdges = tag.getInt(TAG_SEALED);
+        boolean previousWindow = windowed;
+        windowed = tag.getBoolean(TAG_WINDOW) && cabinet() != null;
+        // every full save and update tag carries the lock when there is one
+        boolean previousLock = lockId != null;
+        lockId = tag.hasUUID(TAG_LOCK) && cabinet() != null ? tag.getUUID(TAG_LOCK) : null;
+        locked = lockId != null && tag.getBoolean(TAG_LOCKED);
+        DoorStyle previousDoors = doorStyle;
+        doorStyle = DoorStyle.byId(tag.getString(TAG_DOORS));
         // every full save and update tag carries the plate's dye when it has one
         plateColor = tag.contains(TAG_PLATE) ? net.minecraft.world.item.DyeColor.byName(tag.getString(TAG_PLATE), null) : null;
         if (plateColor == net.minecraft.world.item.DyeColor.GRAY)
             plateColor = null;
         if (tag.contains(TAG_SHAPE))
             shape = ConsoleShape.load(tag.getCompound(TAG_SHAPE)).forFace(attachFace(getBlockState()));
+        CabinetKind cabinet = cabinet();
+        if (cabinet != null)
+            shape = cabinet.shape();
         if (tag.contains(TAG_CASING))
             casing = ConsoleCasing.byId(tag.getString(TAG_CASING));
         // a block with a casing of its own keeps it, and no other block may wear that one
@@ -850,7 +1013,8 @@ public class PanelBlockEntity extends BlockEntity {
             rebuildLinkPorts();
             refreshNeighbourConnections();
         } else if (level != null && (!shape.equals(previousShape) || casing != previousCasing
-                || material != previousMaterial || plateColor != previousPlate)) {
+                || material != previousMaterial || plateColor != previousPlate || doorStyle != previousDoors
+                || windowed != previousWindow || (lockId != null) != previousLock)) {
             // The body is generated from this data: refresh it and re-mesh
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 8);

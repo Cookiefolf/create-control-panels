@@ -9,8 +9,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /** The copycat console block registered when Drive-By-Sable is installed (see {@link CableConsoleBlock}). */
 public class CableCopycatConsoleBlock extends CopycatConsoleBlock implements CableConsole {
 
-    public CableCopycatConsoleBlock(Properties properties) {
-        super(properties);
+    public CableCopycatConsoleBlock(Properties properties, dev.mccastle91.createcontrolling.panel.CabinetKind cabinet) {
+        super(properties, cabinet);
     }
 
     @Override

@@ -621,7 +621,8 @@ public class PanelLinkGameTests {
         /*var player = helper.makeMockPlayer();
         *///?}
 
-        use(helper, player, PANEL_POS, new ItemStack(Items.OAK_LOG, 2));
+        // a copycat takes its block on a plain click, as Create's copycats do
+        click(helper, player, PANEL_POS, new ItemStack(Items.OAK_LOG, 2), false);
         BlockState log = panel.material();
         if (log == null || !log.is(Blocks.OAK_LOG) || !panel.materialItem().is(Items.OAK_LOG))
             throw new GameTestAssertException("Copycat console did not take the log: " + log);
@@ -629,17 +630,23 @@ public class PanelLinkGameTests {
         if (player.getMainHandItem().getCount() != 1)
             throw new GameTestAssertException("Applying a block should use one up");
         //?}
+        // once it has a block, a click with a block changes nothing: not the same block, not another
         use(helper, player, PANEL_POS, player.getMainHandItem());
-        if (panel.material() == log || !panel.material().is(Blocks.OAK_LOG))
-            throw new GameTestAssertException("The same block again should turn the log");
-
-        use(helper, player, PANEL_POS, new ItemStack(Items.STONE));
+        if (panel.material() != log)
+            throw new GameTestAssertException("The same block again should leave the log as it is");
+        ItemStack stone = new ItemStack(Items.STONE, 2);
+        use(helper, player, PANEL_POS, stone);
+        if (panel.material() != log || stone.getCount() != 2)
+            throw new GameTestAssertException("Another block replaced the log without it being taken off");
+        var onTop = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(helper.absolutePos(PANEL_POS)), Direction.UP,
+                helper.absolutePos(PANEL_POS), false);
+        if (((PanelBlock) helper.getBlockState(PANEL_POS).getBlock()).dressesOnPlainClick(stone, helper.getLevel(),
+                helper.absolutePos(PANEL_POS), onTop))
+            throw new GameTestAssertException("A dressed copycat console should take a click with a block as any click");
+        panel.clearMaterial();
+        use(helper, player, PANEL_POS, stone);
         if (!panel.material().is(Blocks.STONE))
-            throw new GameTestAssertException("Another block should replace the log");
-        //? if >=1.21 {
-        if (!player.getInventory().hasAnyMatching(stack -> stack.is(Items.OAK_LOG)))
-            throw new GameTestAssertException("The replaced log should come back");
-        //?}
+            throw new GameTestAssertException("A bare console should take the stone");
 
         // things that aren't whole blocks are refused, as Create's copycats refuse them
         use(helper, player, PANEL_POS, new ItemStack(Items.OAK_STAIRS));
@@ -720,6 +727,7 @@ public class PanelLinkGameTests {
         if (toBlock != console)
             throw new GameTestAssertException("To a real block it should stay a console, got " + toBlock);
 
+        ((PanelBlockEntity) helper.getBlockEntity(PANEL_POS)).clearMaterial();
         use(helper, player, PANEL_POS, new ItemStack(Items.STONE));
         light = helper.getBlockState(PANEL_POS).getLightEmission(helper.getLevel(), abs);
         if (light != 0)
@@ -738,6 +746,7 @@ public class PanelLinkGameTests {
                 || block.joinedToward(joined, helper.getLevel(), abs, abs.above())
                 || block.joinedToward(joined, helper.getLevel(), abs, abs.east(2)))
             throw new GameTestAssertException("A console is joined only to consoles beside it");
+        ((PanelBlockEntity) helper.getBlockEntity(eastPos)).clearMaterial();
         use(helper, player, eastPos, new ItemStack(Items.OAK_PLANKS));
         if (block.joinedToward(helper.getBlockState(PANEL_POS), helper.getLevel(), abs, abs.east()))
             throw new GameTestAssertException("Consoles copying different blocks should not be joined");
@@ -764,7 +773,11 @@ public class PanelLinkGameTests {
         *///?}
         player.getAbilities().instabuild = false;
 
-        use(helper, player, PANEL_POS, new ItemStack(Items.RED_DYE, 3));
+        // a plain click with a dye in hand paints nothing
+        click(helper, player, PANEL_POS, new ItemStack(Items.RED_DYE, 3), false);
+        if (((PanelBlockEntity) helper.getBlockEntity(PANEL_POS)).plateColor() != null)
+            throw new GameTestAssertException("A plain click with a dye painted the plate");
+        use(helper, player, PANEL_POS, player.getMainHandItem());
         if (panel.plateColor() != net.minecraft.world.item.DyeColor.RED)
             throw new GameTestAssertException("Red dye should paint the plate red, got " + panel.plateColor());
         if (player.getMainHandItem().getCount() != 2)
@@ -849,9 +862,15 @@ public class PanelLinkGameTests {
         return panel;
     }
 
-    /** A right-click on the top of the block at {@code pos} with {@code stack} in the main hand. */
+    /** A sneaking right-click on the top of the block at {@code pos} with {@code stack} in the main hand: the click that dresses a console. */
     private static void use(GameTestHelper helper, net.minecraft.world.entity.player.Player player, BlockPos pos,
                             ItemStack stack) {
+        click(helper, player, pos, stack, true);
+    }
+
+    private static void click(GameTestHelper helper, net.minecraft.world.entity.player.Player player, BlockPos pos,
+                              ItemStack stack, boolean sneaking) {
+        player.setShiftKeyDown(sneaking);
         var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
         player.setItemInHand(hand, stack);
         BlockPos abs = helper.absolutePos(pos);
@@ -862,6 +881,7 @@ public class PanelLinkGameTests {
         //?} else {
         /*state.use(helper.getLevel(), player, hand, hit);
         *///?}
+        player.setShiftKeyDown(false);
     }
 
     private static FrequencyPair freq(ItemLike first, ItemLike second) {

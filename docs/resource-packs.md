@@ -69,6 +69,7 @@ Each theme has two colours: `title_text` (the window title) and `accent` (sectio
 | `button_text` | `#FFFFFF` | Button labels |
 | `button_text_disabled` | `#A0A0A0` | ...on a button that can't be pressed |
 | `slider_text` | `#442B15` | The value on a slider's handle |
+| `toggle_on` | `#5FA846` | The track of an on/off switch (Invert) while it is on; the switch is drawn from the slider's track and handle textures |
 | `slider_notch` | `#8A6A3F` | The marks on a slider's track: angle presets, every 4 px of front height, each value inside the limits |
 | `frequency_1`, `frequency_1_lit` | `#97333B`, `#C4505A` | The ring of the first frequency slot, and under the mouse |
 | `frequency_2`, `frequency_2_lit` | `#5371C6`, `#7E98E0` | The second slot |

@@ -23,6 +23,12 @@ public final class ConsoleMovingInteraction extends MovingInteractionBehaviour {
 
     public static ClientClick CLIENT_CLICK;
 
+    /** Changes a block of the contraption (a cabinet's doors) and tells the clients watching it. */
+    void setBlock(AbstractContraptionEntity entity, BlockPos localPos,
+                  net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo info) {
+        setContraptionBlockData(entity, localPos, info);
+    }
+
     @Override
     public boolean handlePlayerInteraction(Player player, InteractionHand hand, BlockPos localPos,
                                            AbstractContraptionEntity entity) {

@@ -68,6 +68,15 @@ public final class PanelElements {
             PanelElementType.register("floor_readout", FloorReadoutElement::new,
                     NixieStripElement.rowWidth(FloorReadoutElement.TUBES), 4, 3.5f);
 
+    // 0.3.0: a toggle switch that turns only for whoever holds its key. Registered last, so the
+    // palette keeps its order
+    public static final PanelElementType<KeySwitchElement> KEY_SWITCH =
+            PanelElementType.register("key_switch", KeySwitchElement::new, 2, 2, 2.25f);
+
+    // A latching button on the large button's footprint. Registered last, so the palette keeps its order
+    public static final PanelElementType<LatchingButtonElement> LARGE_LATCHING_BUTTON =
+            PanelElementType.register("large_latching_button", LatchingButtonElement::new, 5, 5, 1.5f);
+
     private PanelElements() {
     }
 

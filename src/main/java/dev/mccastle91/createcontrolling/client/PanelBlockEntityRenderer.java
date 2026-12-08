@@ -74,6 +74,9 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
         BlockState state = panel.getBlockState();
         if (!(state.getBlock() instanceof PanelBlock) || panel.getLayout().isEmpty())
             return;
+        // behind a cabinet's shut doors there is nothing to see, unless they are glazed
+        if (PanelBlock.doorsClosed(state) && !panel.windowed())
+            return;
 
         component = ComponentPainter.sprite(ComponentPainter.COMPONENT);
         brass = ComponentPainter.sprite(panel.casing().trimTexture());
@@ -111,6 +114,8 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
                 label(p, font, label);
             else if (element instanceof CoveredSwitchElement covered)
                 coveredSwitch(p, w, d, covered.lidTop(), covered.isGuardOpen(), covered.isOn(), color(covered));
+            else if (element instanceof dev.mccastle91.createcontrolling.panel.element.KeySwitchElement keyed)
+                keySwitch(p, w, d, keyed.isOn(), keyed.keyIn(), color(keyed));
             else if (element instanceof SwitchElement toggle)
                 toggle(p, w, d, toggle.isOn(), color(toggle));
             else if (element instanceof LatchingButtonElement latching)
@@ -124,11 +129,11 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
             else if (element instanceof AnalogLeverElement lever)
                 analogLever(p, w, d, lever.value(), color(lever));
             else if (element instanceof LampElement lamp)
-                lamp(p, w, d, h, lamp.brightness(), color(lamp));
+                lamp(p, w, d, h, lamp.glow(clock(partialTick)), color(lamp));
             else if (element instanceof NeedleMeterElement meter)
-                needleMeter(p, w, d, meter.displayStrength());
+                needleMeter(p, w, d, meter.shownStrength());
             else if (element instanceof BarMeterElement meter)
-                barMeter(p, w, d, meter.isVertical(), meter.displayStrength(), color(meter));
+                barMeter(p, w, d, meter.isVertical(), meter.shownStrength(), color(meter));
             else if (element instanceof NixieElement nixie)
                 nixie(p, font, element, nixie.digits());
             else if (element instanceof NixieStripElement strip)
@@ -157,6 +162,15 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
                     "The renderer for console component '{}' failed; it is skipped", element.type().id(), e);
     }
 
+    /**
+     * The world's clock in ticks, with the part of the tick this frame is at:
+     * what blinking and pulsing lamps keep time by, so they do it together.
+     */
+    private static double clock(float partialTick) {
+        var level = Minecraft.getInstance().level;
+        return level == null ? 0 : level.getGameTime() + (double) partialTick;
+    }
+
     private static int color(ColorableElement element) {
         return 0xFF000000 | McCompat.dyeRgb(element.color());
     }
@@ -181,6 +195,28 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
     private void toggle(ComponentPainter p, float w, float d, boolean on, int color) {
         toggleBase(p, w, d);
         lever(p, w / 2, d / 2, 0.5f, on, LEVER_LENGTH, color);
+    }
+
+    /**
+     * A key switch: an iron plate, a raised barrel in the trim metal, and its
+     * key standing in it, blade down and bow up, in line with the console
+     * when off and turned a quarter when on. The bow takes the part's colour, as
+     * the key itself does when it is taken out. With the key taken out
+     * it shows an empty slot, turned as the switch was left.
+     */
+    private void keySwitch(ComponentPainter p, float w, float d, boolean on, boolean keyed, int color) {
+        p.box(0, 0, 0, w, d, 0.25f, iron, 0xFFFFFFFF, light);
+        p.box(0.3f, 0.3f, 0.25f, w - 0.3f, d - 0.3f, 0.75f, brass, 0xFFFFFFFF, light);
+        p.push();
+        p.translate(w / 2, d / 2, 0.75f);
+        p.rotateZ(on ? 90 : 0);
+        if (keyed) {
+            p.box(-0.12f, -0.3f, 0, 0.12f, 0.3f, 0.55f, brass, 0xFFFFFFFF, light);
+            p.box(-0.15f, -0.6f, 0.55f, 0.15f, 0.6f, 1.5f, component, color, light);
+        } else {
+            p.box(-0.1f, -0.4f, 0, 0.1f, 0.4f, 0.03f, iron, 0xFF202020, light);
+        }
+        p.pop();
     }
 
     /** The toggle switch's iron plate and brass pivot block; the lever pivots 0.5 px off the face. */
@@ -375,6 +411,9 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
         p.box(bezel, bezel, bezel, w - bezel, d - bezel, top, component, lit ? color : scale(color, 0.55f), glow);
         String number = Integer.toString(button.floor());
         float lineHeight = number.length() > 1 ? 1.2f : 1.6f;
+        // "-12" is wider than the cap at that size: it is drawn as small as it takes to fit
+        float room = w - 2 * bezel - 0.2f;
+        lineHeight = Math.min(lineHeight, room * font.lineHeight / font.width(number));
         float textWidth = font.width(number) * lineHeight / font.lineHeight;
         float x = button.x() + (w - textWidth) / 2, y = button.y() + (d - lineHeight * ComponentPainter.GLYPH_HEIGHT) / 2;
         if (button.lightNumber()) {
@@ -393,11 +432,13 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
     }
 
     /** A lens set flush into a brass bezel: nothing stands proud of the rim, so it can't pass for a button. */
-    private void lamp(ComponentPainter p, float w, float d, float h, int strength, int color) {
+    private void lamp(ComponentPainter p, float w, float d, float h, float strength, int color) {
         float bezel = w >= 4 ? 0.5f : 0.25f;
         p.box(0, 0, 0, w, d, h, brass, 0xFFFFFFFF, light);
         boolean lit = strength > 0;
-        int lens = lit ? scale(color, 0.55f + 0.6f * strength / 15f) : scale(color, 0.35f);
+        // below 1 (a pulsing lamp fading out) the lens eases down to its unlit shade instead of jumping to it
+        float shade = strength >= 1 ? 0.55f + 0.6f * strength / 15f : 0.35f + 0.24f * Math.max(0, strength);
+        int lens = scale(color, shade);
         p.plate(bezel, bezel, w - bezel, d - bezel, h + LIFT, component, lens, lit ? ComponentPainter.FULL_BRIGHT : light);
     }
 
@@ -528,7 +569,7 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
             };
             // a font line includes descender space: nudge glyphs to sit centred
             p.faceText(font, line, x, label.y() + (row + 0.12f) * lineHeight, LIFT, lineHeight,
-                    0xFF000000 | label.color(), light);
+                    0xFF000000 | label.color(), label.glowing() ? ComponentPainter.FULL_BRIGHT : light);
             row++;
         }
     }

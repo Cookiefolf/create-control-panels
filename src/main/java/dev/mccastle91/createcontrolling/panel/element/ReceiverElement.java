@@ -37,6 +37,14 @@ public abstract class ReceiverElement extends PanelElement {
         this.receivedStrength = Mth.clamp(strength, 0, 15);
     }
 
+    /**
+     * What a lamp or meter draws, 0-15: its signal, or 15 less it when
+     * inverted. The signal it receives and reports is the same either way.
+     */
+    public int shownStrength() {
+        return inverted() ? flip(receivedStrength()) : receivedStrength();
+    }
+
     @Override
     public boolean receiveStrength(int strength) {
         int previous = receivedStrength();

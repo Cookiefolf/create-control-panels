@@ -19,6 +19,8 @@ public enum StyleColor {
     BUTTON_TEXT_DISABLED("button_text_disabled", 0xFFA0A0A0),
     SLIDER_TEXT("slider_text", 0xFF442B15),
     SLIDER_NOTCH("slider_notch", 0xFF8A6A3F),
+    /** The track of an on/off switch while it is on. */
+    TOGGLE_ON("toggle_on", 0xFF5FA846),
 
     // --- Screens: frequency slots, after the two markers on Create's Redstone Link ---
     FREQUENCY_1("frequency_1", 0xFF97333B),

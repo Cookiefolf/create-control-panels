@@ -62,9 +62,11 @@ public class CreateControllingMod {
         //? if neoforge {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ConsoleMovement::onStartTracking);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ConsoleMovement::onEntityLeave);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(CreateControllingMod::onRightClickBlock);
         //?} else {
         /*net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ConsoleMovement::onStartTracking);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ConsoleMovement::onEntityLeave);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(CreateControllingMod::onRightClickBlock);
         *///?}
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::onConfigLoading);
@@ -72,6 +74,8 @@ public class CreateControllingMod {
         if (FMLEnvironment.dist == Dist.CLIENT)
             CreateControllingClient.init(modEventBus);
         // Optional: the class below is only ever loaded with CC: Tweaked present
+        if (ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.curios.CuriosCompat.MOD_ID))
+            dev.mccastle91.createcontrolling.compat.curios.CuriosCompat.init();
         if (ModList.get().isLoaded("computercraft"))
             ComputerCraftCompat.init(modEventBus);
         //? if neoforge {
@@ -92,6 +96,30 @@ public class CreateControllingMod {
         if (ModList.get().isLoaded(dev.mccastle91.createcontrolling.compat.valkyrienskies.ShipSpace.MOD_ID))
             dev.mccastle91.createcontrolling.compat.valkyrienskies.ShipSpace.init();
         // Game tests are discovered via @GameTestHolder annotation scanning
+    }
+
+    /**
+     * A sneaking click with an item in hand goes to the item, not the block.
+     * Dyes, casings and glass panes dress a console on exactly that click (so
+     * that none is applied by accident), so for them the block is asked first.
+     */
+    //? if neoforge {
+    private static void onRightClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (dressesConsole(event.getEntity(), event.getLevel(), event.getItemStack(), event.getHitVec()))
+            event.setUseBlock(net.neoforged.neoforge.common.util.TriState.TRUE);
+    }
+    //?} else {
+    /*private static void onRightClickBlock(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (dressesConsole(event.getEntity(), event.getLevel(), event.getItemStack(), event.getHitVec()))
+            event.setUseBlock(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
+    }
+    *///?}
+
+    private static boolean dressesConsole(net.minecraft.world.entity.player.Player player, net.minecraft.world.level.Level level,
+                                          net.minecraft.world.item.ItemStack stack, net.minecraft.world.phys.BlockHitResult hit) {
+        return player.isShiftKeyDown() && hit != null
+                && level.getBlockState(hit.getBlockPos()).getBlock() instanceof dev.mccastle91.createcontrolling.panel.PanelBlock console
+                && console.dresses(stack, level, hit.getBlockPos(), hit);
     }
 
     private void onConfigLoading(ModConfigEvent.Loading event) {

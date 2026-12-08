@@ -150,8 +150,13 @@ public class PanelDesignerScreen extends Screen {
     private final List<Button> colorOnly = new ArrayList<>();
     private final List<Button> pulseOnly = new ArrayList<>();
     private ThemedButton guardButton;
-    /** Lamps: lit by a signal, or lit without one. */
-    private ThemedButton invertButton;
+    /** Controls, lamps and meters: turned over, so that 15 is 0 and 0 is 15. */
+    private ThemedToggle invertToggle;
+    /** Which of the switch's two tooltips it wears: a control's, or a lamp's or meter's. */
+    private Boolean invertTipForControl;
+    /** Lamps: steady, pulsing or blinking, and how long one blink or pulse lasts. */
+    private ThemedButton lampModeButton;
+    private CycleSlider cycleSlider;
     /** Knobs, sliders and analog levers: the lowest and highest value, as the two handles of one slider. */
     private RangeSlider limitSlider;
     private int limitRowY;
@@ -165,12 +170,15 @@ public class PanelDesignerScreen extends Screen {
     private EditBox nameBox;
     private final List<Button> nameOnly = new ArrayList<>();
     private ThemedButton wrapButton;
+    private ThemedButton glowButton;
     /** Set while the text box is filled from a label, which may hold more than now fits. */
     private boolean loadingLabelText;
     private AngleSlider angleSlider;
     private FrontSlider frontSlider;
     /** Wall consoles only: which edge stands out from the wall. */
     private Button slopeButton;
+    /** A cabinet's footer: how it is shut, in place of the shape it doesn't have. */
+    private Button doorButton;
     /** On a copycat console: hands the copied block back. Null on any other console. */
     private Button clearMaterialButton;
 
@@ -329,11 +337,17 @@ public class PanelDesignerScreen extends Screen {
         angleSlider = null;
         frontSlider = null;
         slopeButton = null;
+        doorButton = null;
         clearButton = null;
+        frontCaption = "";
         if (onBlueprint()) {
             // a drawing has no shape of its own: its footer wipes it instead
             clearButton = button(Component.translatable("gui.create_controlling.blueprint_clear"), b -> sendClear(),
                     paletteX, shapeY, 58).tooltip(Component.translatable("gui.create_controlling.blueprint_clear.tooltip"));
+        } else if (panel() != null && panel().cabinet() != null) {
+            // a cabinet has no shape to set: its footer says how it is shut instead
+            doorButton = button(Component.empty(), b -> sendDoors(), paletteX, shapeY, COLUMN - 2)
+                    .tooltip(Component.translatable("gui.create_controlling.doors.tooltip"));
         } else {
             // the slider takes what its caption leaves of the column, and never less than FRONT_SLIDER_MIN
             String caption = Component.translatable("gui.create_controlling.front_edge").getString();
@@ -368,8 +382,14 @@ public class PanelDesignerScreen extends Screen {
         colorOnly.add(button(Component.translatable("gui.create_controlling.color"), b -> openColorPicker(ColorTarget.COMPONENT, b), sideX, y, 58));
         guardButton = button(Component.empty(), b -> toggleGuardKeepsState(), sideX, y + 16, COLUMN - 2)
                 .tooltip(Component.translatable("gui.create_controlling.guard.tooltip"));
-        invertButton = button(Component.empty(), b -> toggleLampInverted(), sideX, y + 16, COLUMN - 2)
-                .tooltip(Component.translatable("gui.create_controlling.lamp_inverted.tooltip"));
+        // beside Color, on the same row for every part that has it
+        invertToggle = addRenderableWidget(new ThemedToggle(sideX + 60, y, 58,
+                Component.translatable("gui.create_controlling.invert"), b -> toggleInverted()));
+        invertToggle.themed(this::theme);
+        invertTipForControl = null;
+        lampModeButton = button(Component.empty(), b -> cycleLampMode(), sideX, y + 16, COLUMN - 2)
+                .tooltip(Component.translatable("gui.create_controlling.lamp_mode.tooltip"));
+        cycleSlider = addRenderableWidget(new CycleSlider(sideX, y + 32, COLUMN - 2, 14));
         limitRowY = y + 16;
         optionRowY = y + 16;
         for (int i = 0; i < OPTION_ROWS; i++) {
@@ -410,10 +430,13 @@ public class PanelDesignerScreen extends Screen {
         labelOnly.add(button(Component.translatable("gui.create_controlling.size_more"), b -> adjustScale(1), sideX + 60, y + 32, 58));
         labelOnly.add(button(Component.translatable("gui.create_controlling.width_less"), b -> adjustLabelWidth(-1), sideX, y + 48, 58));
         labelOnly.add(button(Component.translatable("gui.create_controlling.width_more"), b -> adjustLabelWidth(1), sideX + 60, y + 48, 58));
-        labelOnly.add(button(Component.translatable("gui.create_controlling.text_color"), b -> openColorPicker(ColorTarget.TEXT, b), sideX, y + 64, COLUMN - 2));
+        labelOnly.add(button(Component.translatable("gui.create_controlling.text_color"), b -> openColorPicker(ColorTarget.TEXT, b), sideX, y + 64, 58));
         wrapButton = button(Component.empty(), b -> toggleWrap(), sideX, y + 80, COLUMN - 2)
                 .tooltip(Component.translatable("gui.create_controlling.wrap.tooltip"));
         labelOnly.add(wrapButton);
+        glowButton = button(Component.empty(), b -> toggleGlow(), sideX + 60, y + 64, 58)
+                .tooltip(Component.translatable("gui.create_controlling.glow.tooltip"));
+        labelOnly.add(glowButton);
 
         // With nothing selected, the same spot names the console itself; a drawing has no name
         nameBox = null;
@@ -552,6 +575,17 @@ public class PanelDesignerScreen extends Screen {
         send(tag);
     }
 
+    /** Steps a cabinet to the next way of shutting it. */
+    private void sendDoors() {
+        PanelBlockEntity panel = panel();
+        if (panel == null)
+            return;
+        CompoundTag tag = new CompoundTag();
+        tag.putString(PanelEditOps.KEY_OP, PanelEditOps.OP_SET_DOORS);
+        tag.putString("Style", panel.doorStyle().next().id());
+        send(tag);
+    }
+
     private void sendName() {
         CompoundTag tag = new CompoundTag();
         tag.putString(PanelEditOps.KEY_OP, PanelEditOps.OP_SET_NAME);
@@ -656,9 +690,15 @@ public class PanelDesignerScreen extends Screen {
         rebuildWidgets();
     }
 
-    private void toggleLampInverted() {
+    private void toggleInverted() {
+        PanelElement element = selected();
+        if (element != null && element.invertible())
+            sendOption("inverted", tag -> tag.putBoolean("Value", !element.inverted()));
+    }
+
+    private void cycleLampMode() {
         if (selected() instanceof LampElement lamp)
-            sendOption("inverted", tag -> tag.putBoolean("Value", !lamp.inverted()));
+            sendOption("lamp_mode", tag -> tag.putString("Value", lamp.mode().next().id()));
     }
 
     private void toggleGuardKeepsState() {
@@ -816,6 +856,11 @@ public class PanelDesignerScreen extends Screen {
                 tag.putBoolean("Value", !label.wraps());
                 tag.putInt("Lines", labelLines(label.text(), label.width(), label.scale(), !label.wraps()));
             });
+    }
+
+    private void toggleGlow() {
+        if (selected() instanceof LabelElement label)
+            sendOption("glow", tag -> tag.putBoolean("Value", !label.glowing()));
     }
 
     /** Fills the text box from a label, even one holding more than now fits. */
@@ -1184,7 +1229,7 @@ public class PanelDesignerScreen extends Screen {
                     ConsoleGui.centeredFitted(graphics, font, options.get(row).label(), sideX + (COLUMN - 2) / 2,
                             optionRowY + row * 16 + 3, STEPPER_ROOM, StyleColor.TEXT.argb());
             if (element instanceof ColorableElement || element instanceof LabelElement
-                    || element instanceof ReadoutElement || !options.isEmpty())
+                    || element instanceof ReadoutElement || element.invertible() || !options.isEmpty())
                 graphics.drawString(font, Component.translatable("gui.create_controlling.options"),
                         sideX, optionsY, theme.accent);
             if (element instanceof AnalogElement && limitSlider != null)
@@ -1216,6 +1261,9 @@ public class PanelDesignerScreen extends Screen {
             // shown while dragging too: the back edge's height is only told here
             graphics.renderTooltip(font, Component.translatable("gui.create_controlling.front_height",
                     formatPx(panel.shape().frontHeight()), formatPx(panel.shape().backHeight())), mouseX, mouseY);
+        } else if (cycleSlider != null && cycleSlider.visible && cycleSlider.isHovered() && !held(cycleSlider)) {
+            graphics.renderTooltip(font, font.split(Component.translatable("gui.create_controlling.lamp_cycle.tooltip"), 170),
+                    mouseX, mouseY);
         } else if (limitSlider != null && limitSlider.visible && limitSlider.isHovered() && !held(limitSlider)) {
             // not while a handle is held: it would only cover the track being dragged along
             graphics.renderTooltip(font, font.split(Component.translatable("gui.create_controlling.limits.tooltip"), 170),
@@ -1416,13 +1464,28 @@ public class PanelDesignerScreen extends Screen {
                 guardButton.setGreen(guarded.keepsState());
             }
         }
-        if (invertButton != null) {
-            invertButton.visible = element instanceof LampElement;
-            if (element instanceof LampElement lamp) {
-                invertButton.setMessage(Component.translatable(lamp.inverted()
-                        ? "gui.create_controlling.lamp_inverted.on" : "gui.create_controlling.lamp_inverted.off"));
-                invertButton.setGreen(lamp.inverted());
+        if (invertToggle != null) {
+            invertToggle.visible = element != null && element.invertible();
+            if (invertToggle.visible) {
+                invertToggle.setOn(element.inverted());
+                // a control sends the opposite, a lamp or meter shows it: each has its own words
+                boolean control = element.isTransmitter();
+                if (invertTipForControl == null || invertTipForControl != control) {
+                    invertTipForControl = control;
+                    invertToggle.tooltip(Component.translatable(control
+                            ? "gui.create_controlling.invert.tooltip.control" : "gui.create_controlling.invert.tooltip.indicator"));
+                }
             }
+        }
+        if (lampModeButton != null) {
+            lampModeButton.visible = element instanceof LampElement;
+            if (element instanceof LampElement lamp)
+                lampModeButton.setMessage(Component.translatable("gui.create_controlling.lamp_mode." + lamp.mode().id()));
+        }
+        if (cycleSlider != null) {
+            cycleSlider.visible = element instanceof LampElement lamp && lamp.mode() != LampElement.Mode.SOLID;
+            if (element instanceof LampElement lamp && !held(cycleSlider))
+                cycleSlider.sync(lamp.cycle());
         }
         labelOnly.forEach(w -> w.visible = isLabel);
         barOnly.forEach(w -> w.visible = element instanceof BarMeterElement);
@@ -1443,6 +1506,11 @@ public class PanelDesignerScreen extends Screen {
                     ? "gui.create_controlling.wrap.on" : "gui.create_controlling.wrap.off"));
             wrapButton.setGreen(label.wraps());
         }
+        if (glowButton != null && element instanceof LabelElement label) {
+            glowButton.setMessage(Component.translatable(label.glowing()
+                    ? "gui.create_controlling.glow.on" : "gui.create_controlling.glow.off"));
+            glowButton.setGreen(label.glowing());
+        }
         boolean shapeable = panel != null;
         if (angleSlider != null) {
             angleSlider.visible = shapeable;
@@ -1454,6 +1522,8 @@ public class PanelDesignerScreen extends Screen {
             if (panel != null && !held(frontSlider))
                 frontSlider.sync(panel.shape().frontHeight());
         }
+        if (doorButton != null && panel != null)
+            doorButton.setMessage(Component.translatable("gui.create_controlling.doors." + panel.doorStyle().id()));
         if (slopeButton != null && panel != null)
             slopeButton.setMessage(Component.translatable(wallReversed(panel)
                     ? "gui.create_controlling.raised_edge.bottom" : "gui.create_controlling.raised_edge.top"));
@@ -1779,6 +1849,69 @@ public class PanelDesignerScreen extends Screen {
             PanelBlockEntity panel = panel();
             if (panel != null)
                 sendShape(panel.shape().angle(), front, wallReversed(panel));
+        }
+    }
+
+    /**
+     * How long one blink or pulse of the selected lamp lasts, in tenths of a
+     * second, with the time on the handle: the shortest at the left end, the
+     * longest at the right. Sends each change, so the lamp on
+     * the console behind the screen changes its pace as the handle moves.
+     */
+    private final class CycleSlider extends AbstractSliderButton {
+
+        private static final int STEPS = (LampElement.MAX_CYCLE - LampElement.MIN_CYCLE) / LampElement.CYCLE_STEP;
+        private int sentCycle = -1;
+
+        CycleSlider(int x, int y, int width, int height) {
+            super(x, y, width, height, Component.empty(), 0);
+            updateMessage();
+        }
+
+        /** The cycle the handle stands on, in ticks: the shortest at the left end, the longest at the right. */
+        int cycle() {
+            return LampElement.MIN_CYCLE + (int) Math.round(value * STEPS) * LampElement.CYCLE_STEP;
+        }
+
+        void sync(int cycle) {
+            value = Mth.clamp((cycle - LampElement.MIN_CYCLE) / (double) (LampElement.MAX_CYCLE - LampElement.MIN_CYCLE), 0, 1);
+            sentCycle = cycle;
+            updateMessage();
+        }
+
+        @Override
+        protected void updateMessage() {
+            setMessage(Component.translatable("gui.create_controlling.lamp_cycle",
+                    String.format(java.util.Locale.ROOT, "%.1f", cycle() / 20f)));
+        }
+
+        @Override
+        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            int x0 = getX(), x1 = x0 + width, y = getY(), top = y + 3;
+            CasingTheme theme = theme();
+            ConsoleGui.sliderTrack(graphics, theme, x0, top, width);
+            // a notch at each whole second
+            for (int cycle = 20; cycle <= LampElement.MAX_CYCLE; cycle += 20) {
+                int notch = x0 + 4 + Math.round((cycle - LampElement.MIN_CYCLE)
+                        / (float) (LampElement.MAX_CYCLE - LampElement.MIN_CYCLE) * (width - 8));
+                graphics.fill(notch, top + 1, notch + 1, top + 7, StyleColor.SLIDER_NOTCH.argb());
+            }
+            Component text = getMessage();
+            int cursorWidth = font.width(text) + 10;
+            int center = x0 + 4 + (int) Math.round(value * (width - 8));
+            int cx = Mth.clamp(center - cursorWidth / 2, x0, x1 - cursorWidth);
+            ConsoleGui.sliderHandle(graphics, theme, cx, y, cursorWidth, isHovered() || held(this));
+            graphics.drawString(font, text, cx + 5, y + 3, StyleColor.SLIDER_TEXT.argb(), false);
+        }
+
+        @Override
+        protected void applyValue() {
+            int cycle = cycle();
+            if (cycle == sentCycle)
+                return;
+            sentCycle = cycle;
+            if (selected() instanceof LampElement)
+                sendOption("lamp_cycle", tag -> tag.putInt("Value", cycle));
         }
     }
 }
