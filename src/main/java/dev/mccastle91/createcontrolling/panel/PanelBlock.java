@@ -793,7 +793,7 @@ public class PanelBlock extends FaceAttachedHorizontalDirectionalBlock implement
     }
 
     /** The part under the player's crosshair, if any. */
-    private static Optional<ConsolePicker.Pick> pick(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+    public static Optional<ConsolePicker.Pick> pick(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!(level.getBlockEntity(pos) instanceof PanelBlockEntity panel))
             return Optional.empty();
         Vec3 origin = Vec3.atLowerCornerOf(pos);

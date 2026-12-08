@@ -598,6 +598,58 @@ public class PanelLinkGameTests {
         helper.succeed();
     }
 
+    /**
+     * The click op the Operate Part key and the left click send: it works a
+     * part as the use key does, steps a knob back only when asked to, and
+     * leaves alone what takes no clicks.
+     */
+    @GameTest(template = EMPTY)
+    public void clickOpWorksPartsLikeTheUseKey(GameTestHelper helper) {
+        dev.mccastle91.createcontrolling.panel.element.SwitchElement toggle = PanelElements.TOGGLE_SWITCH.create();
+        toggle.setPos(2, 6);
+        KnobElement knob = PanelElements.KNOB.create();
+        knob.setPos(7, 6);
+        knob.setValue(5);
+        LampElement lamp = PanelElements.LAMP.create();
+        lamp.setPos(12, 6);
+        dev.mccastle91.createcontrolling.panel.element.CoveredSwitchElement guarded = PanelElements.COVERED_SWITCH.create();
+        guarded.setPos(2, 11);
+        PanelBlockEntity panel = placePanelWith(helper, toggle);
+        panel.getLayout().addElement(knob);
+        panel.getLayout().addElement(lamp);
+        panel.getLayout().addElement(guarded);
+        panel.markLayoutChanged();
+        var registries = helper.getLevel().registryAccess();
+
+        if (!PanelEditOps.apply(panel, clickOp(toggle, 0, false), registries, CostPayer.FREE) || !toggle.isOn())
+            throw new GameTestAssertException("A click op should flip the switch on");
+        if (!PanelEditOps.apply(panel, clickOp(knob, 0, false), registries, CostPayer.FREE) || knob.value() != 6)
+            throw new GameTestAssertException("A click op should step the knob from 5 up to 6, got " + knob.value());
+        if (!PanelEditOps.apply(panel, clickOp(knob, 0, true), registries, CostPayer.FREE) || knob.value() != 5)
+            throw new GameTestAssertException("A reversed click op should step the knob back to 5, got " + knob.value());
+        if (PanelEditOps.apply(panel, clickOp(lamp, 0, false), registries, CostPayer.FREE))
+            throw new GameTestAssertException("A click op should not work a lamp");
+        // reversed, a guarded switch is clicked as plainly as any: its first click lifts the guard and switches nothing
+        if (!PanelEditOps.apply(panel, clickOp(guarded, 0, true), registries, CostPayer.FREE) || guarded.isOn())
+            throw new GameTestAssertException("The first click op on a guarded switch should only lift its guard");
+        if (!PanelEditOps.apply(panel, clickOp(guarded, 0, true), registries, CostPayer.FREE) || !guarded.isOn())
+            throw new GameTestAssertException("The second click op on a guarded switch should switch it on");
+        if (PanelEditOps.apply(panel, clickOp(toggle, 7, false), registries, CostPayer.FREE) || !toggle.isOn())
+            throw new GameTestAssertException("A click op on a zone the part doesn't have should be refused");
+        helper.succeed();
+    }
+
+    private static CompoundTag clickOp(PanelElement element, int zone, boolean reverse) {
+        CompoundTag op = new CompoundTag();
+        op.putString(PanelEditOps.KEY_OP, PanelEditOps.OP_CLICK);
+        op.putUUID("Id", element.id());
+        op.putInt("Zone", zone);
+        op.putFloat("X", 1);
+        op.putFloat("Y", 1);
+        op.putBoolean("Reverse", reverse);
+        return op;
+    }
+
     private static CompoundTag nameOp(String name) {
         CompoundTag op = new CompoundTag();
         op.putString(PanelEditOps.KEY_OP, PanelEditOps.OP_SET_NAME);

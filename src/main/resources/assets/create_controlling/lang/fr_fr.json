@@ -211,5 +211,7 @@
   "create_controlling.ponder.cabinet.text_3": "Utilisez une clé d'armoire vierge dessus pour poser une serrure : la clé est taillée pour cette serrure",
   "create_controlling.ponder.cabinet.text_4": "La clé la verrouille et la déverrouille désormais. Verrouillée, elle ne s'ouvre à personne d'autre et se casse aussi lentement que l'obsidienne",
   "create_controlling.ponder.cabinet.text_5": "Fabriquez une clé taillée avec des clés vierges pour la copier ; un trousseau porte jusqu'à neuf clés",
-  "create_controlling.ponder.cabinet.text_6": "Accroupissez-vous et cliquez avec une vitre pour vitrer les portes : les voyants et indicateurs restent visibles porte fermée"
+  "create_controlling.ponder.cabinet.text_6": "Accroupissez-vous et cliquez avec une vitre pour vitrer les portes : les voyants et indicateurs restent visibles porte fermée",
+  "key.categories.create_controlling": "Create Controlling",
+  "key.create_controlling.operate_part": "Actionner un composant de console"
 }

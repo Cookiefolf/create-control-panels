@@ -19,6 +19,10 @@ public final class CCConfig {
     public static boolean designerPreview = true;
     /** Client: whether this player hears buttons, switches and knobs being worked. */
     public static boolean partSounds = true;
+    /** Client: a left click on a part that takes clicks works it instead of starting to break the console. */
+    public static boolean leftClickOperatesParts = false;
+    /** Client, with the above on: in creative a left click that misses the parts still breaks the console, tool or no tool. */
+    public static boolean creativeLeftClickBreaksConsoles = false;
 
     private CCConfig() {
     }

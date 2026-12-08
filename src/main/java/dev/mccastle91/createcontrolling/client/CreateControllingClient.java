@@ -26,12 +26,14 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
 import net.neoforged.neoforge.common.NeoForge;
 //?} else {
 /*import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
@@ -69,10 +71,13 @@ public final class CreateControllingClient {
         modEventBus.addListener(CreateControllingClient::registerBlockColors);
         modEventBus.addListener(CreateControllingClient::registerItemColors);
         modEventBus.addListener(CreateControllingClient::registerReloadListeners);
+        modEventBus.addListener(CreateControllingClient::registerKeys);
         //? if neoforge {
         NeoForge.EVENT_BUS.addListener(CreateControllingClient::onMouseScroll);
         NeoForge.EVENT_BUS.addListener(CabinetDoors::onUseKey);
         NeoForge.EVENT_BUS.addListener(AnalogDrag::onUseKey);
+        NeoForge.EVENT_BUS.addListener(OperatePart::onAttackKey);
+        NeoForge.EVENT_BUS.addListener(OperatePart::onClientTick);
         NeoForge.EVENT_BUS.addListener(CreateControllingClient::onHighlight);
         NeoForge.EVENT_BUS.addListener(ContraptionConsoles::onRenderStage);
         NeoForge.EVENT_BUS.addListener(CreateControllingClient::onPlaySound);
@@ -81,6 +86,8 @@ public final class CreateControllingClient {
         MinecraftForge.EVENT_BUS.addListener(CreateControllingClient::onMouseScroll);
         MinecraftForge.EVENT_BUS.addListener(CabinetDoors::onUseKey);
         MinecraftForge.EVENT_BUS.addListener(AnalogDrag::onUseKey);
+        MinecraftForge.EVENT_BUS.addListener(OperatePart::onAttackKey);
+        MinecraftForge.EVENT_BUS.addListener(OperatePart::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(CreateControllingClient::onHighlight);
         MinecraftForge.EVENT_BUS.addListener(ContraptionConsoles::onRenderStage);
         *///?}
@@ -140,6 +147,11 @@ public final class CreateControllingClient {
         BakedModel itemModel = models.get(item);
         if (itemModel != null)
             models.put(item, new ConsoleBakedModel(itemModel, casing, block.cabinet()));
+    }
+
+    /** The Operate Console Part key: listed under Controls, bound to nothing until the player picks a key. */
+    private static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(OperatePart.KEY);
     }
 
     /** Colours and window textures a resource pack may have changed are read again on every reload. */
