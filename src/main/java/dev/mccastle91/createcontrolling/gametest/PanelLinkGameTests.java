@@ -562,6 +562,39 @@ public class PanelLinkGameTests {
         assertRefused(() -> ConsoleGroup.frequency("minecraft:air", null), "air");
         if (!ConsoleGroup.frequency(null, null).isEmpty())
             throw new GameTestAssertException("Two blank slots should unlink");
+
+        // a component is found by the name the designer gave it, as well as by its index
+        CompoundTag rename = new CompoundTag();
+        rename.putString(PanelEditOps.KEY_OP, PanelEditOps.OP_SET_OPTION);
+        rename.putUUID("Id", knob.id());
+        rename.putString("Key", "name");
+        rename.putString("Value", "  Main Pump ");
+        java.util.List<String> before = ConsoleGroup.componentSignature(second);
+        if (!PanelEditOps.apply(second, rename, helper.getLevel().registryAccess(), CostPayer.FREE)
+                || !knob.name().equals("Main Pump"))
+            throw new GameTestAssertException("The designer should name a component (tidied), got '" + knob.name() + "'");
+        if (ConsoleGroup.component(second, (Object) "Main Pump") != knob
+                || ConsoleGroup.component(second, (Object) Double.valueOf(1)) != knob)
+            throw new GameTestAssertException("A component should be found by its name and by its index");
+        if (before.equals(ConsoleGroup.componentSignature(second)))
+            throw new GameTestAssertException("Renaming a component should count as a change to the console");
+        assertRefused(() -> ConsoleGroup.component(second, (Object) "Nothing"), "an unknown component name");
+        assertRefused(() -> ConsoleGroup.component(second, (Object) Double.valueOf(1.5)), "half an index");
+        // adding a component changes what the console's indices mean; a second one of the same name can't be asked for
+        java.util.List<String> named = ConsoleGroup.componentSignature(second);
+        PanelElement twin = PanelElements.LAMP.create();
+        twin.setPos(10, 10);
+        twin.setName("Main Pump");
+        second.getLayout().addElement(twin);
+        second.markLayoutChanged();
+        if (named.equals(ConsoleGroup.componentSignature(second)))
+            throw new GameTestAssertException("Adding a component should count as a change to the console");
+        assertRefused(() -> ConsoleGroup.component(second, (Object) "Main Pump"), "a name two components share");
+        // and the group's own signature follows which consoles are in it and what they are called
+        java.util.List<String> groupBefore = ConsoleGroup.groupSignature(first);
+        second.setName("Boiler");
+        if (groupBefore.equals(ConsoleGroup.groupSignature(first)))
+            throw new GameTestAssertException("Renaming a console should count as a change to the group");
         helper.succeed();
     }
 

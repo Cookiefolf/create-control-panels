@@ -55,7 +55,7 @@ public class PanelBlockEntity extends BlockEntity {
     public static final String TAG_WINDOW = "Window";
     public static final String TAG_LOCK = "Lock";
     public static final String TAG_LOCKED = "Locked";
-    public static final int MAX_NAME_LENGTH = 32;
+    public static final int MAX_NAME_LENGTH = PanelElement.MAX_NAME_LENGTH;
 
     private PanelLayout layout = new PanelLayout();
     /** What computers can call this console by; empty when it has none. Not copied by blueprints. */
@@ -295,16 +295,7 @@ public class PanelBlockEntity extends BlockEntity {
 
     /** Printable characters only, no formatting codes, trimmed, at most {@link #MAX_NAME_LENGTH}. */
     public static String cleanName(String requested) {
-        StringBuilder clean = new StringBuilder();
-        for (int i = 0; i < requested.length(); i++) {
-            char c = requested.charAt(i);
-            if (c == '§')
-                i++; // a formatting code: the mark and the letter after it
-            else if (c >= ' ' && c != 0x7F)
-                clean.append(c);
-        }
-        String trimmed = clean.toString().trim();
-        return trimmed.length() > MAX_NAME_LENGTH ? trimmed.substring(0, MAX_NAME_LENGTH).trim() : trimmed;
+        return PanelElement.cleanName(requested);
     }
 
     /** The dye the face plate is painted with, or null for the standard plate. */
@@ -819,10 +810,19 @@ public class PanelBlockEntity extends BlockEntity {
         return !savedIntegrationData.getCompound(key).isEmpty();
     }
 
+    /** An integration's per-console object (see {@link #integrationData}) that wants the console's server tick. */
+    public interface Ticked {
+        void serverTick();
+    }
+
     /** Lets elements run timers (button pulses); registered by PanelBlock server-side only. */
     public void serverTick() {
         if (!portsInitialized)
             rebuildLinkPorts();
+        if (!integrationData.isEmpty())
+            for (Object data : integrationData.values())
+                if (data instanceof Ticked ticked)
+                    ticked.serverTick();
         boolean anyChanged = false;
         for (PanelElement element : layout.elements()) {
             if (element.tick()) {

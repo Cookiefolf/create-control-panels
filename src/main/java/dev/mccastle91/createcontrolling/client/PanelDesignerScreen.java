@@ -169,6 +169,18 @@ public class PanelDesignerScreen extends Screen {
     /** The console's own name, shown while no component is selected. */
     private EditBox nameBox;
     private final List<Button> nameOnly = new ArrayList<>();
+    /**
+     * A component's own name, for computers: at the foot of the selection
+     * column, for every part a computer can work. It is sent on Enter, and
+     * when the box is left or another part is selected.
+     */
+    private EditBox partNameBox;
+    private int partNameY;
+    /** The part whose name the box holds, or null while it holds none. */
+    private UUID partNameFor;
+    private boolean partNameWasFocused;
+    /** Ticks for which the box keeps what was typed, while the server's answer to it is on its way. */
+    private int partNameHold;
     private ThemedButton wrapButton;
     private ThemedButton glowButton;
     /** Set while the text box is filled from a label, which may hold more than now fits. */
@@ -235,6 +247,8 @@ public class PanelDesignerScreen extends Screen {
             return;
         }
         refreshCosts();
+        if (partNameHold > 0)
+            partNameHold--;
     }
 
     private PanelBlockEntity panel() {
@@ -437,6 +451,19 @@ public class PanelDesignerScreen extends Screen {
         glowButton = button(Component.empty(), b -> toggleGlow(), sideX + 60, y + 64, 58)
                 .tooltip(Component.translatable("gui.create_controlling.glow.tooltip"));
         labelOnly.add(glowButton);
+
+        // the last row of the column: the selected part's own name
+        partNameY = y + 80;
+        partNameBox = new EditBox(font, sideX + 4, partNameY + 3, COLUMN - 2 - 8, 10,
+                Component.translatable("gui.create_controlling.part_name"));
+        partNameBox.setBordered(false);
+        partNameBox.setMaxLength(PanelElement.MAX_NAME_LENGTH);
+        partNameBox.setHint(Component.translatable("gui.create_controlling.part_name").withStyle(ChatFormatting.DARK_GRAY));
+        partNameBox.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                Component.translatable("gui.create_controlling.part_name.tooltip")));
+        partNameFor = null;
+        partNameWasFocused = false;
+        addRenderableWidget(partNameBox);
 
         // With nothing selected, the same spot names the console itself; a drawing has no name
         nameBox = null;
@@ -688,6 +715,55 @@ public class PanelDesignerScreen extends Screen {
     private void turnPalette(int by) {
         palettePage += by;
         rebuildWidgets();
+    }
+
+    /** Sends what the name box holds as the name of the part it was filled from, if that differs. */
+    private void commitPartName() {
+        PanelLayout layout = layout();
+        if (partNameBox == null || partNameFor == null || layout == null)
+            return;
+        PanelElement element = layout.elementById(partNameFor).orElse(null);
+        if (element == null || !element.nameable()
+                || PanelElement.cleanName(partNameBox.getValue()).equals(element.name()))
+            return;
+        CompoundTag tag = new CompoundTag();
+        tag.putString(PanelEditOps.KEY_OP, PanelEditOps.OP_SET_OPTION);
+        tag.putUUID("Id", partNameFor);
+        tag.putString("Key", "name");
+        tag.putString("Value", partNameBox.getValue());
+        send(tag);
+        partNameHold = 20;
+    }
+
+    /** Keeps the name box in step with the selection: see {@link #partNameBox}. */
+    private void updatePartName(PanelElement element) {
+        if (partNameBox == null)
+            return;
+        boolean shown = element != null && element.nameable();
+        UUID now = shown ? element.id() : null;
+        if (!java.util.Objects.equals(now, partNameFor)) {
+            commitPartName(); // the part just left keeps what was typed for it
+            partNameFor = now;
+            partNameHold = 0;
+            partNameBox.setValue(shown ? element.name() : "");
+            partNameBox.setFocused(false);
+            if (getFocused() == partNameBox)
+                setFocused(null);
+        }
+        partNameBox.visible = shown;
+        boolean focused = shown && partNameBox.isFocused();
+        if (partNameWasFocused && !focused)
+            commitPartName();
+        partNameWasFocused = focused;
+        // not being typed in, it shows the name the part has (the server may have tidied it)
+        if (shown && !focused && partNameHold == 0 && !partNameBox.getValue().equals(element.name()))
+            partNameBox.setValue(element.name());
+    }
+
+    @Override
+    public void removed() {
+        commitPartName();
+        super.removed();
     }
 
     private void toggleInverted() {
@@ -1127,6 +1203,10 @@ public class PanelDesignerScreen extends Screen {
             closeChooser();
             return true;
         }
+        if (partNameBox != null && partNameBox.visible && partNameBox.isFocused() && (keyCode == 257 || keyCode == 335)) {
+            commitPartName(); // Enter sets the name
+            return true;
+        }
         if (nameBox != null && nameBox.visible && nameBox.isFocused() && (keyCode == 257 || keyCode == 335)) {
             sendName(); // Enter sets the name
             return true;
@@ -1201,6 +1281,8 @@ public class PanelDesignerScreen extends Screen {
         ConsoleGui.window(graphics, font, theme, title, windowX, windowY, WINDOW_WIDTH, WINDOW_HEIGHT);
         if ((labelTextBox != null && labelTextBox.visible) || (nameBox != null && nameBox.visible))
             ConsoleGui.field(graphics, theme, sideX, fieldY, COLUMN - 2, 14);
+        if (partNameBox != null && partNameBox.visible)
+            ConsoleGui.field(graphics, theme, sideX, partNameY, COLUMN - 2, 14);
         for (Renderable widget : renderables)
             widget.render(graphics, mouseX, mouseY, partialTick);
         PanelLayout layout = layout();
@@ -1447,6 +1529,7 @@ public class PanelDesignerScreen extends Screen {
             }
         }
         boolean isLabel = element instanceof LabelElement;
+        updatePartName(element);
         selectionOnly.forEach(w -> w.visible = element != null);
         colorOnly.forEach(w -> w.visible = element instanceof ColorableElement);
         pulseOnly.forEach(w -> w.visible = element instanceof ButtonElement);

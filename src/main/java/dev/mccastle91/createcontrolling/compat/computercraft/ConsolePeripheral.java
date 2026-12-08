@@ -29,18 +29,32 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Every method runs on the server thread. Each change of a component's
  * signal anywhere in the group queues
- * {@code console_signal(name, index, value, console)} on the attached computers.
+ * {@code console_signal(name, index, value, console, componentName)} on the
+ * attached computers. When what a program has learned about the group stops
+ * holding they get {@code console_changed(name, what, console)}: {@code what}
+ * is {@code "components"} when a console's components were added, removed or
+ * renamed (their indices may have moved; {@code console} says which console),
+ * or {@code "consoles"} when a console joined or left the group or was renamed.
  */
-public final class ConsolePeripheral implements IPeripheral {
+public final class ConsolePeripheral implements IPeripheral, PanelBlockEntity.Ticked {
 
     public static final String TYPE = "control_console";
     public static final String EVENT = "console_signal";
+    public static final String CHANGED_EVENT = "console_changed";
+    /** How often, in ticks, a peripheral with a computer attached looks at which consoles are joined to it. */
+    private static final int GROUP_CHECK_INTERVAL = 10;
+
+    /** Each console's components as last seen (see {@link ConsoleGroup#componentSignature}); server thread only. */
+    private static final Map<PanelBlockEntity, List<String>> KNOWN_COMPONENTS = new java.util.WeakHashMap<>();
 
     /** Peripherals with a computer attached: who a change anywhere may concern. */
     private static final Set<ConsolePeripheral> ACTIVE = ConcurrentHashMap.newKeySet();
 
     private final PanelBlockEntity console;
     private final Set<IComputerAccess> computers = ConcurrentHashMap.newKeySet();
+    /** The group as last seen (see {@link ConsoleGroup#groupSignature}), or null before the first look. */
+    private List<String> knownGroup;
+    private int groupCheckCountdown;
 
     ConsolePeripheral(PanelBlockEntity console) {
         this.console = console;
@@ -65,8 +79,49 @@ public final class ConsolePeripheral implements IPeripheral {
             if (!group.contains(peripheral.console))
                 continue;
             for (IComputerAccess computer : peripheral.computers)
-                computer.queueEvent(EVENT, computer.getAttachmentName(), index, strength, source);
+                computer.queueEvent(EVENT, computer.getAttachmentName(), index, strength, source,
+                        element.name().isEmpty() ? null : element.name());
         }
+    }
+
+    /**
+     * Registered once as the consoles' layout listener: called when a console
+     * loads and after every edit to it. Tells the computers on its group only
+     * when its components, or their names, are no longer what they were.
+     */
+    static void layoutReady(PanelBlockEntity changed) {
+        List<String> now = ConsoleGroup.componentSignature(changed);
+        List<String> before = KNOWN_COMPONENTS.put(changed, now);
+        // a console seen for the first time has changed nothing: if it is new to a group, the group's own check says so
+        if (before == null || before.equals(now) || ACTIVE.isEmpty())
+            return;
+        List<PanelBlockEntity> group = ConsoleGroup.of(changed);
+        Map<String, Object> source = ConsoleGroup.describe(changed);
+        for (ConsolePeripheral peripheral : ACTIVE) {
+            if (peripheral.console.getLevel() != changed.getLevel() || !group.contains(peripheral.console))
+                continue;
+            for (IComputerAccess computer : peripheral.computers)
+                computer.queueEvent(CHANGED_EVENT, computer.getAttachmentName(), "components", source);
+        }
+    }
+
+    /**
+     * The console's own tick. Joining and parting leave no trace on the
+     * consoles themselves, so while a computer is attached the group is
+     * looked at every half second and the computers told when it differs.
+     */
+    @Override
+    public void serverTick() {
+        if (computers.isEmpty() || --groupCheckCountdown > 0)
+            return;
+        groupCheckCountdown = GROUP_CHECK_INTERVAL;
+        List<String> now = ConsoleGroup.groupSignature(console);
+        List<String> before = knownGroup;
+        knownGroup = now;
+        if (before == null || before.equals(now))
+            return;
+        for (IComputerAccess computer : computers)
+            computer.queueEvent(CHANGED_EVENT, computer.getAttachmentName(), "consoles");
     }
 
     @Override
@@ -76,6 +131,8 @@ public final class ConsolePeripheral implements IPeripheral {
 
     @Override
     public synchronized void attach(IComputerAccess computer) {
+        if (computers.isEmpty())
+            knownGroup = null; // nobody was watching: start from what the group is now
         computers.add(computer);
         ACTIVE.add(this);
     }
@@ -160,6 +217,8 @@ public final class ConsolePeripheral implements IPeripheral {
             Map<String, Object> entry = new HashMap<>();
             entry.put("index", i + 1);
             entry.put("type", element.type().id());
+            if (!element.name().isEmpty())
+                entry.put("name", element.name());
             entry.put("direction", element.isTransmitter() ? "transmit" : "receive");
             entry.put("linked", !element.frequency().isEmpty());
             entry.put("value", PanelBlockEntity.signalOf(element));
@@ -197,8 +256,7 @@ public final class ConsolePeripheral implements IPeripheral {
     /** {@code getValue(index[, console])}: the strength (0-15) a control is sending, or a lamp or meter shows. */
     @LuaFunction(mainThread = true)
     public final int getValue(IArguments args) throws LuaException {
-        int index = args.getInt(0);
-        return PanelBlockEntity.signalOf(component(target(args, 1), index));
+        return PanelBlockEntity.signalOf(component(target(args, 1), args.get(0)));
     }
 
     /**
@@ -211,14 +269,14 @@ public final class ConsolePeripheral implements IPeripheral {
      */
     @LuaFunction(mainThread = true)
     public final void setValue(IArguments args) throws LuaException {
-        int index = args.getInt(0);
+        Object index = args.get(0);
         int value = args.getInt(1);
         if (value < 0 || value > 15)
             throw new LuaException("Expected value in range 0-15");
         PanelBlockEntity target = target(args, 2);
         PanelElement element = component(target, index);
         if (!target.setSignal(element.id(), value))
-            throw new LuaException("Component " + index + " can't be set");
+            throw new LuaException("Component " + label(index) + " can't be set");
     }
 
     /**
@@ -228,7 +286,7 @@ public final class ConsolePeripheral implements IPeripheral {
      */
     @LuaFunction(mainThread = true)
     public final void setFrequency(IArguments args) throws LuaException {
-        int index = args.getInt(0);
+        Object index = args.get(0);
         PanelBlockEntity target = target(args, 3);
         PanelElement element = component(target, index);
         try {
@@ -247,7 +305,12 @@ public final class ConsolePeripheral implements IPeripheral {
         }
     }
 
-    private static PanelElement component(PanelBlockEntity console, int index) throws LuaException {
+    /** An index as a computer wrote it: 3, not 3.0. */
+    private static String label(Object index) {
+        return index instanceof Number number ? Integer.toString(number.intValue()) : "'" + index + "'";
+    }
+
+    private static PanelElement component(PanelBlockEntity console, Object index) throws LuaException {
         try {
             return ConsoleGroup.component(console, index);
         } catch (IllegalArgumentException e) {

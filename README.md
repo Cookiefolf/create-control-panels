@@ -112,15 +112,22 @@ With CC: Tweaked installed, a console next to a computer (or on a wired modem) i
 - a string: the console with that **name** (set in the designer: open it with nothing selected and fill in *Console Name*);
 - a table with `x`, `y`, `z`: the console at that position. Any entry from `getConsoles()`, or the console table of an event, works as-is.
 
+**Component names.** A component's index changes when components before it are removed. To keep a program working through that, give the component a **name**: select it in the designer and type in the *Name* box at the bottom of the right-hand column (Enter sets it). Wherever a call below takes `index`, it takes that name as a string instead. Two components of one console can share a name, but then neither can be asked for by it.
+
 | Call | What it does |
 |---|---|
 | `getConsoles()` | The touched console and every console joined to it (the touched one first): `name` (absent if unnamed), `x` / `y` / `z`, `attached` (true for the touched one) and `components` (how many). |
-| `getComponents([console])` | A list of tables: `index`, `type` (`button`, `toggle_switch`, `lamp`, ...), `direction` (`"transmit"` for controls, `"receive"` for lamps and meters), `linked` (whether it has a frequency), `value` (0-15), `min` and `max` (knobs, sliders and analog levers only: the range they are limited to), `inverted` (controls, lamps and needle and bar meters: whether the part is inverted; for a control `value` is what it sends, for a lamp or meter it is the signal either way), `mode` and `cycle` (lamps only: `"solid"`, `"pulse"` or `"blink"`, and the length of one blink or pulse in ticks), `on`, `running` and `filter` (actor switches only: the lever, whether the actors run, and the filter's item id if it has one; `value` is the signal holding them, and setting it holds them), `floor` (floor buttons only), `frequency` (`first` / `second` item ids; a blank slot is absent), and `x` / `y` on the face in pixels. |
+| `getComponents([console])` | A list of tables: `index`, `name` (absent if it has none), `type` (`button`, `toggle_switch`, `lamp`, ...), `direction` (`"transmit"` for controls, `"receive"` for lamps and meters), `linked` (whether it has a frequency), `value` (0-15), `min` and `max` (knobs, sliders and analog levers only: the range they are limited to), `inverted` (controls, lamps and needle and bar meters: whether the part is inverted; for a control `value` is what it sends, for a lamp or meter it is the signal either way), `mode` and `cycle` (lamps only: `"solid"`, `"pulse"` or `"blink"`, and the length of one blink or pulse in ticks), `on`, `running` and `filter` (actor switches only: the lever, whether the actors run, and the filter's item id if it has one; `value` is the signal holding them, and setting it holds them), `floor` (floor buttons only), `frequency` (`first` / `second` item ids; a blank slot is absent), and `x` / `y` on the face in pixels. |
 | `getValue(index[, console])` | The strength (0-15) a control is sending, or a lamp or meter shows. |
 | `setValue(index, value[, console])` | On a control: operates it so it sends `value` (an inverted control is set the other way round, so it still sends what you asked for). Switches and latching buttons take anything above 0 as on, a guarded switch lifts its guard and switches on (0 switches it off and closes the guard), a knob, slider or analog lever moves to `value` (or as near as its Min and Max allow), and a momentary button gives one pulse. On a linked lamp or meter, the console sends `value` on that component's frequency. On an unlinked one, the part just shows `value`. Either lasts until you set 0, or until the last computer on the joined consoles shuts down or is disconnected. |
 | `setFrequency(index, first, second[, console])` | Links a component to the frequency of two item ids (for example `"minecraft:redstone"`), as the designer does, and nothing is used up. Pass `nil` for a blank slot; two `nil`s unlink it. |
 
-Whenever a component's signal changes on any of the joined consoles, attached computers get a `console_signal` event with the peripheral's name, the component's index, the new value and the console it is on (a table with `name`, if it has one, and `x` / `y` / `z`).
+Whenever a component's signal changes on any of the joined consoles, attached computers get a `console_signal` event with the peripheral's name, the component's index, the new value, the console it is on (a table with `name`, if it has one, and `x` / `y` / `z`) and, last, the component's own name (`nil` if it has none).
+
+When what a program has learned stops holding, they get a `console_changed` event with the peripheral's name and what changed:
+
+- `"components"`, then the console's table: components were added to that console, removed from it or renamed, so its indices may have moved. Moving a component, recolouring it or changing its frequency sends nothing.
+- `"consoles"`: a console joined or left the group, or was renamed. This is noticed within half a second.
 
 ```lua
 local console = peripheral.find("control_console")
@@ -130,10 +137,14 @@ end
 
 console.setValue(2, 15)                 -- light the lamp that is component 2 of the touched console
 console.setValue(1, 15, "Reactor")      -- and component 1 of the console named Reactor
+console.setValue("Alarm", 15)           -- and the component named Alarm, wherever it is in the list
 while true do
-  local _, name, index, value, source = os.pullEvent("console_signal")
-  if source.name == "Reactor" and index == 3 then   -- a switch on Reactor
-    console.setValue(2, value)
+  local event, _, a, b, source, part = os.pullEvent()
+  if event == "console_signal" and part == "Pump Switch" then
+    console.setValue("Alarm", b)        -- b is the new value
+  elseif event == "console_changed" then
+    print("The consoles changed (" .. a .. "): reading them again")
+    -- a is "components" or "consoles"; look the components up again here
   end
 end
 ```

@@ -118,6 +118,8 @@
   "gui.create_controlling.clear_material.tooltip": "Takes the copied block off the console and hands it back",
   "gui.create_controlling.set_name": "Set Name",
   "gui.create_controlling.set_name.tooltip": "Computers (CC: Tweaked) can pick this console out of a joined group by its name. Enter also sets it.",
+  "gui.create_controlling.part_name": "Name",
+  "gui.create_controlling.part_name.tooltip": "A name for this component. Computers (CC: Tweaked) can use it in place of the component's number, which changes when components are added or removed. Enter sets it",
   "gui.create_controlling.align": "Align",
   "gui.create_controlling.text_color": "Text Color",
   "gui.create_controlling.limits": "Limits: %s - %s",

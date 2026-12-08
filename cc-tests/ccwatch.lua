@@ -7,9 +7,22 @@
 local console = peripheral.find("control_console")
 if not console then error("No control_console found: put the computer against a console", 0) end
 
-print("Watching console_signal... (Ctrl+T to stop)")
+-- Also prints console_changed: add, remove or rename a component in the
+-- designer ("components", with the console it happened on), and place, break,
+-- join, part or rename a console of the group ("consoles", within half a
+-- second). Moving or recolouring a component must print nothing.
+
+local function where(source)
+  return source.name or ("%d,%d,%d"):format(source.x, source.y, source.z)
+end
+
+print("Watching console_signal and console_changed... (Ctrl+T to stop)")
 while true do
-  local _, side, index, value, source = os.pullEvent("console_signal")
-  local from = source.name or ("%d,%d,%d"):format(source.x, source.y, source.z)
-  print(("[%6.1f] %s: %s #%d = %d"):format(os.clock(), side, from, index, value))
+  local event, side, a, b, source, part = os.pullEvent()
+  if event == "console_signal" then
+    local named = part and (" '" .. part .. "'") or ""
+    print(("[%6.1f] %s: %s #%d%s = %d"):format(os.clock(), side, where(source), a, named, b))
+  elseif event == "console_changed" then
+    print(("[%6.1f] %s: changed: %s%s"):format(os.clock(), side, a, b and (" on " .. where(b)) or ""))
+  end
 end
