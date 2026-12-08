@@ -57,6 +57,15 @@ public final class PanelEditOps {
      * way, so the client finds it and sends this (see client/CabinetDoors).
      */
     public static final String OP_SET_OPEN = "set_open";
+    /**
+     * A play-mode click on a part that did not come from the use key (the
+     * client's Operate Part key, or its left click; see client/OperatePart):
+     * {@code Id}, {@code Zone}, {@code X}, {@code Y} as the block's own click
+     * finds them. {@code Reverse} steps a knob or slider down instead of up.
+     * It goes through {@link PanelBlockEntity#clickElement}, so shut doors and
+     * a key switch's key count as they do for the use key.
+     */
+    public static final String OP_CLICK = "click";
 
     private PanelEditOps() {
     }
@@ -85,6 +94,8 @@ public final class PanelEditOps {
         // a knob turning is no layout change: it syncs like a click does
         if (OP_SET_VALUE.equals(op.getString(KEY_OP)))
             return op.hasUUID("Id") && panel.setAnalogValue(op.getUUID("Id"), op.getInt("Value"), actor);
+        if (OP_CLICK.equals(op.getString(KEY_OP)))
+            return click(panel, op, actor);
         // nor is a name: it saves and syncs on its own
         if (OP_SET_NAME.equals(op.getString(KEY_OP)))
             return panel.setName(op.getString("Name"));
@@ -110,6 +121,19 @@ public final class PanelEditOps {
         if (changed)
             panel.markLayoutChanged();
         return changed;
+    }
+
+    private static boolean click(PanelBlockEntity panel, CompoundTag op,
+                                 @org.jetbrains.annotations.Nullable net.minecraft.world.entity.player.Player actor) {
+        PanelElement element = elementFor(panel.getLayout(), op);
+        int zone = op.getInt("Zone");
+        float x = op.getFloat("X"), y = op.getFloat("Y");
+        if (element == null || zone < 0 || zone >= element.pickBoxes().length || Float.isNaN(x) || Float.isNaN(y))
+            return false;
+        // on any other part a sneak-click means something else (a guard, a key): only these step back
+        boolean reverse = op.getBoolean("Reverse") && element instanceof AnalogElement;
+        return panel.clickElement(element.id(), zone, Mth.clamp(x, 0, element.width()),
+                Mth.clamp(y, 0, element.depth()), reverse, actor);
     }
 
     /**

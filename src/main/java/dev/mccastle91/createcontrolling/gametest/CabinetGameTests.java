@@ -150,6 +150,13 @@ public class CabinetGameTests {
         delete.putUUID("Id", toggle.id());
         check(!PanelEditOps.apply(cabinet, delete, helper.getLevel().registryAccess(), CostPayer.FREE),
                 "A shut cabinet was edited");
+        CompoundTag press = new CompoundTag();
+        press.putString(PanelEditOps.KEY_OP, PanelEditOps.OP_CLICK);
+        press.putUUID("Id", toggle.id());
+        press.putFloat("X", 1);
+        press.putFloat("Y", 1);
+        check(!PanelEditOps.apply(cabinet, press, helper.getLevel().registryAccess(), CostPayer.FREE) && !toggle.isOn(),
+                "A click op worked a part through shut doors");
 
         // a click on the doors opens it and switches nothing
         check(click(helper, POS, 8, 7.5, CabinetKind.SURFACE.doorLift()), "Click on the doors was not consumed");

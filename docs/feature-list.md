@@ -33,6 +33,7 @@ The author moved security into the main mod (2026-11-29): "having a separate pan
 | Invert on every control, lamp and needle or bar meter | Author, 2026-12-07 | An on/off switch beside Color. Left out: both nixie parts, Display Board, Label, Actor Switch, Floor Button, Floor Readout. Branch `invert-latch-lamp-modes`, not seen in-game. |
 | Large Latching Button | Author, 2026-12-07 | 5×5, on the palette's second page. Same branch. |
 | Lamps: solid, pulse or blink, with a slider for the time of one cycle | Author, 2026-12-07 | Same branch. |
+| Operate Console Part key, and left click to work parts as a client option | GH pull request 16 (Cookiefolf); the user asked for a key bind or config option | Built 2026-12-07 on branch `operate-part-key` in place of the pull request's always-on server setting. Both off by default. Not tried in-game. |
 | French: the contributor's corrections | GH #4 | Merged, with the two shorter palette names. 62 newer lines still await their review. |
 | Sneak-click to dye | GH #8 | Built earlier on this branch with casings and glass. |
 

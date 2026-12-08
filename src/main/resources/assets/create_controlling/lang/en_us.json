@@ -211,5 +211,7 @@
   "create_controlling.ponder.control_panel_display.text_1": "Nixie Strips and Display Boards are readouts for text",
   "create_controlling.ponder.control_panel_display.text_2": "Point a Display Link at the console, just like at a Display Board",
   "create_controlling.ponder.control_panel_display.text_3": "The readouts follow whatever the link reads",
-  "create_controlling.ponder.control_panel_display.text_4": "Each readout picks its line in the Console Designer; two can share one"
+  "create_controlling.ponder.control_panel_display.text_4": "Each readout picks its line in the Console Designer; two can share one",
+  "key.categories.create_controlling": "Create Controlling",
+  "key.create_controlling.operate_part": "Operate Console Part"
 }
