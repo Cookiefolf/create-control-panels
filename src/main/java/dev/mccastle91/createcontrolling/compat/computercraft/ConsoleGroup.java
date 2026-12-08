@@ -117,6 +117,54 @@ public final class ConsoleGroup {
     }
 
     /**
+     * The component a computer asks for: by its index (from 1), or by the
+     * name it was given in the designer. Names needn't be unique, but one
+     * that two components of the console share can't be asked for.
+     */
+    public static PanelElement component(PanelBlockEntity console, Object selector) {
+        if (selector instanceof Number number) {
+            double index = number.doubleValue();
+            if (index != Math.rint(index))
+                throw new IllegalArgumentException("Expected a whole number for the component's index");
+            return component(console, (int) index);
+        }
+        if (!(selector instanceof String name))
+            throw new IllegalArgumentException("Expected a component's index or its name");
+        PanelElement found = null;
+        for (PanelElement element : components(console)) {
+            if (name.isEmpty() || !element.name().equals(name))
+                continue;
+            if (found != null)
+                throw new IllegalArgumentException("More than one component is named '" + name
+                        + "'; give them different names or use the index");
+            found = element;
+        }
+        if (found == null)
+            throw new IllegalArgumentException("No component is named '" + name + "'");
+        return found;
+    }
+
+    /**
+     * What a program's picture of a console rests on: its components in
+     * order, each with its name. While this stays the same, every index and
+     * every name still means the same component.
+     */
+    public static List<String> componentSignature(PanelBlockEntity console) {
+        List<String> signature = new ArrayList<>();
+        for (PanelElement element : components(console))
+            signature.add(element.id() + " " + element.name());
+        return signature;
+    }
+
+    /** Likewise for the group reached through a console: which consoles are in it, and what each is called. */
+    public static List<String> groupSignature(PanelBlockEntity attached) {
+        List<String> signature = new ArrayList<>();
+        for (PanelBlockEntity console : of(attached))
+            signature.add(console.getBlockPos().asLong() + " " + console.name());
+        return signature;
+    }
+
+    /**
      * A frequency from two item ids, either of which may be nil for an empty
      * slot; both nil unlinks the component.
      */

@@ -29,6 +29,8 @@ public abstract class PanelElement {
     public static final String TAG_FREQUENCY = "Frequency";
     public static final String TAG_PAID = "Paid";
     public static final String TAG_INVERTED = "Inverted";
+    public static final String TAG_NAME = "PartName";
+    public static final int MAX_NAME_LENGTH = 32;
 
     /** Side length of the design area, px. */
     public static final float FACE_SIZE = 16f;
@@ -46,6 +48,8 @@ public abstract class PanelElement {
     private List<ItemStack> paid = List.of();
     /** Turned over: a control sends 15 less what it is set to, a lamp or meter shows 15 less its signal. */
     private boolean inverted;
+    /** What computers can find this part by, set in the designer; empty for none. */
+    private String name = "";
     /** The sound of the last change, until the console plays it. Never saved or synced. */
     private PartSound pendingSound;
 
@@ -83,6 +87,8 @@ public abstract class PanelElement {
         }
         if (inverted)
             tag.putBoolean(TAG_INVERTED, true);
+        if (!name.isEmpty())
+            tag.putString(TAG_NAME, name);
         saveOptions(tag, registries);
         return tag;
     }
@@ -101,6 +107,7 @@ public abstract class PanelElement {
         }
         paid = List.copyOf(loaded);
         inverted = invertible() && tag.getBoolean(TAG_INVERTED);
+        name = cleanName(tag.getString(TAG_NAME));
         loadOptions(tag, registries);
         // after options: a label's width depends on them
         setPos(tag.getFloat(TAG_X), tag.getFloat(TAG_Y));
@@ -182,6 +189,43 @@ public abstract class PanelElement {
 
     public boolean overlaps(float ox, float oy, float ow, float od) {
         return ox < x + width() && ox + ow > x && oy < y + depth() && oy + od > y;
+    }
+
+    /**
+     * The part's own name, by which a computer can find it whatever its
+     * index has become; empty if it has none. Any part with a Redstone Link
+     * role can have one (see {@link #nameable}).
+     */
+    public final String name() {
+        return name;
+    }
+
+    /** Whether the designer offers this part a name: the parts a computer can work. */
+    public boolean nameable() {
+        return isTransmitter() || isReceiver();
+    }
+
+    /** Sets the name (cleaned, see {@link #cleanName}); true if it changed. */
+    public final boolean setName(String requested) {
+        String clean = nameable() ? cleanName(requested) : "";
+        if (clean.equals(name))
+            return false;
+        name = clean;
+        return true;
+    }
+
+    /** Printable characters only, no formatting codes, trimmed, at most {@link #MAX_NAME_LENGTH}. */
+    public static String cleanName(String requested) {
+        StringBuilder clean = new StringBuilder();
+        for (int i = 0; i < requested.length(); i++) {
+            char c = requested.charAt(i);
+            if (c == '\u00A7')
+                i++; // a formatting code: the mark and the letter after it
+            else if (c >= ' ' && c != 0x7F)
+                clean.append(c);
+        }
+        String trimmed = clean.toString().trim();
+        return trimmed.length() > MAX_NAME_LENGTH ? trimmed.substring(0, MAX_NAME_LENGTH).trim() : trimmed;
     }
 
     public FrequencyPair frequency() {

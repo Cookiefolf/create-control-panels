@@ -172,4 +172,25 @@ class InvertedPartsTest {
         assertEquals(LampElement.Mode.BLINK, loaded.mode());
         assertEquals(8, loaded.cycle());
     }
+
+    @Test
+    void aComponentsNameIsTidiedSavedAndOnlyForLinkableParts() {
+        PanelLayout layout = new PanelLayout();
+        SwitchElement toggle = PanelElements.TOGGLE_SWITCH.create();
+        layout.addElement(toggle);
+        assertEquals("", toggle.name());
+        assertTrue(toggle.setName("  Main " + (char) 0xA7 + "cPump" + (char) 10 + " "));
+        assertEquals("Main Pump", toggle.name());
+        assertFalse(toggle.setName("Main Pump"), "the same name again changes nothing");
+        toggle.setName("x".repeat(100));
+        assertEquals(PanelElement.MAX_NAME_LENGTH, toggle.name().length());
+        toggle.setName("Pump");
+        PanelLayout loaded = PanelLayout.load(layout.save(registries), registries);
+        assertEquals("Pump", loaded.elements().get(0).name());
+
+        PanelElement label = PanelElements.LABEL.create();
+        assertFalse(label.nameable());
+        assertFalse(label.setName("Sign"));
+        assertEquals("", label.name());
+    }
 }

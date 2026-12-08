@@ -77,6 +77,8 @@
   "gui.create_controlling.clear_material.tooltip": "Retire le bloc copié de la console et vous le redonne",
   "gui.create_controlling.set_name": "Déf le nom",
   "gui.create_controlling.set_name.tooltip": "Les ordinateurs (CC: Tweaked) peuvent identifier cette console dans un groupe connecté grâce à son nom. Appuyez sur Entrée pour valider.",
+  "gui.create_controlling.part_name": "Nom",
+  "gui.create_controlling.part_name.tooltip": "Un nom pour ce composant. Les ordinateurs (CC: Tweaked) peuvent l'utiliser à la place du numéro du composant, qui change quand des composants sont ajoutés ou retirés. Entrée le définit",
   "gui.create_controlling.align": "Alignement",
   "gui.create_controlling.text_color": "Couleur de texte",
   "gui.create_controlling.limits": "Limites: %s - %s",
