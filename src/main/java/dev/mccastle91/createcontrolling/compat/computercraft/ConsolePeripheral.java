@@ -167,8 +167,12 @@ public final class ConsolePeripheral implements IPeripheral {
                 entry.put("min", analog.min());
                 entry.put("max", analog.max());
             }
-            if (element instanceof dev.mccastle91.createcontrolling.panel.element.LampElement lamp)
-                entry.put("inverted", lamp.inverted());
+            if (element.invertible())
+                entry.put("inverted", element.inverted());
+            if (element instanceof dev.mccastle91.createcontrolling.panel.element.LampElement lamp) {
+                entry.put("mode", lamp.mode().id());
+                entry.put("cycle", lamp.cycle());
+            }
             element.describe(entry);
             entry.put("frequency", ConsoleGroup.frequencyTable(element.frequency()));
             entry.put("x", element.x());

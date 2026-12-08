@@ -28,6 +28,7 @@ public abstract class PanelElement {
     public static final String TAG_Y = "Y";
     public static final String TAG_FREQUENCY = "Frequency";
     public static final String TAG_PAID = "Paid";
+    public static final String TAG_INVERTED = "Inverted";
 
     /** Side length of the design area, px. */
     public static final float FACE_SIZE = 16f;
@@ -43,6 +44,8 @@ public abstract class PanelElement {
     private FrequencyPair frequency = FrequencyPair.EMPTY;
     /** The exact items paid to mount this part, given back when it's removed. */
     private List<ItemStack> paid = List.of();
+    /** Turned over: a control sends 15 less what it is set to, a lamp or meter shows 15 less its signal. */
+    private boolean inverted;
     /** The sound of the last change, until the console plays it. Never saved or synced. */
     private PartSound pendingSound;
 
@@ -78,6 +81,8 @@ public abstract class PanelElement {
                 list.add(McCompat.saveStack(stack, registries));
             tag.put(TAG_PAID, list);
         }
+        if (inverted)
+            tag.putBoolean(TAG_INVERTED, true);
         saveOptions(tag, registries);
         return tag;
     }
@@ -95,6 +100,7 @@ public abstract class PanelElement {
                 loaded.add(stack);
         }
         paid = List.copyOf(loaded);
+        inverted = invertible() && tag.getBoolean(TAG_INVERTED);
         loadOptions(tag, registries);
         // after options: a label's width depends on them
         setPos(tag.getFloat(TAG_X), tag.getFloat(TAG_Y));
@@ -268,9 +274,45 @@ public abstract class PanelElement {
 
     // --- Signal --------------------------------------------------------------
 
-    /** Strength (0-15) this element currently drives onto its frequency. */
+    /**
+     * Strength (0-15) this control is set to: what it sends unless it is
+     * inverted (see {@link #outputStrength}). The part is drawn from this, so
+     * an inverted switch still looks on when it is thrown.
+     */
     public int transmittedStrength() {
         return 0;
+    }
+
+    /**
+     * Whether this kind of part can be inverted. Controls and plain 0-15
+     * indicators can; parts that show text or a number, or that stand in for
+     * a Create block with a meaning of its own, can't.
+     */
+    public boolean invertible() {
+        return false;
+    }
+
+    public final boolean inverted() {
+        return inverted;
+    }
+
+    /** Ignored by a part that can't be inverted. */
+    public final void setInverted(boolean inverted) {
+        this.inverted = inverted && invertible();
+    }
+
+    /** Strength (0-15) on the other side of an inverted part: 15 becomes 0, 4 becomes 11. */
+    public static int flip(int strength) {
+        return 15 - Mth.clamp(strength, 0, 15);
+    }
+
+    /**
+     * What a control puts on its frequency (and on a cable, and tells a
+     * computer): what it is set to, or 15 less that when inverted, so an
+     * inverted button sends 15 until it is pressed.
+     */
+    public final int outputStrength() {
+        return inverted ? flip(transmittedStrength()) : transmittedStrength();
     }
 
     /** Pushes the network's strength into a receiver; true if its stored value changed. */

@@ -129,11 +129,11 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
             else if (element instanceof AnalogLeverElement lever)
                 analogLever(p, w, d, lever.value(), color(lever));
             else if (element instanceof LampElement lamp)
-                lamp(p, w, d, h, lamp.brightness(), color(lamp));
+                lamp(p, w, d, h, lamp.glow(clock(partialTick)), color(lamp));
             else if (element instanceof NeedleMeterElement meter)
-                needleMeter(p, w, d, meter.displayStrength());
+                needleMeter(p, w, d, meter.shownStrength());
             else if (element instanceof BarMeterElement meter)
-                barMeter(p, w, d, meter.isVertical(), meter.displayStrength(), color(meter));
+                barMeter(p, w, d, meter.isVertical(), meter.shownStrength(), color(meter));
             else if (element instanceof NixieElement nixie)
                 nixie(p, font, element, nixie.digits());
             else if (element instanceof NixieStripElement strip)
@@ -160,6 +160,15 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
         if (COMPLAINED.add(element.type().id()))
             dev.mccastle91.createcontrolling.CreateControlling.LOGGER.error(
                     "The renderer for console component '{}' failed; it is skipped", element.type().id(), e);
+    }
+
+    /**
+     * The world's clock in ticks, with the part of the tick this frame is at:
+     * what blinking and pulsing lamps keep time by, so they do it together.
+     */
+    private static double clock(float partialTick) {
+        var level = Minecraft.getInstance().level;
+        return level == null ? 0 : level.getGameTime() + (double) partialTick;
     }
 
     private static int color(ColorableElement element) {
@@ -423,11 +432,13 @@ public class PanelBlockEntityRenderer<T extends PanelBlockEntity> implements Blo
     }
 
     /** A lens set flush into a brass bezel: nothing stands proud of the rim, so it can't pass for a button. */
-    private void lamp(ComponentPainter p, float w, float d, float h, int strength, int color) {
+    private void lamp(ComponentPainter p, float w, float d, float h, float strength, int color) {
         float bezel = w >= 4 ? 0.5f : 0.25f;
         p.box(0, 0, 0, w, d, h, brass, 0xFFFFFFFF, light);
         boolean lit = strength > 0;
-        int lens = lit ? scale(color, 0.55f + 0.6f * strength / 15f) : scale(color, 0.35f);
+        // below 1 (a pulsing lamp fading out) the lens eases down to its unlit shade instead of jumping to it
+        float shade = strength >= 1 ? 0.55f + 0.6f * strength / 15f : 0.35f + 0.24f * Math.max(0, strength);
+        int lens = scale(color, shade);
         p.plate(bezel, bezel, w - bezel, d - bezel, h + LIFT, component, lens, lit ? ComponentPainter.FULL_BRIGHT : light);
     }
 

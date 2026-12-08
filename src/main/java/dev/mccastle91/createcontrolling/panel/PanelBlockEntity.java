@@ -517,7 +517,7 @@ public class PanelBlockEntity extends BlockEntity {
                 continue;
             LinkPort port = CCLink.PLATFORM.createPort(level, this::placeInWorld,
                     element.frequency(), element.isReceiver(),
-                    element::transmittedStrength,
+                    element::outputStrength,
                     strength -> onStrengthReceived(element, strength),
                     this::linkAlive);
             linkPorts.put(element.id(), port);
@@ -672,7 +672,7 @@ public class PanelBlockEntity extends BlockEntity {
     public static int signalOf(PanelElement element) {
         if (element instanceof dev.mccastle91.createcontrolling.panel.element.ReceiverElement receiver)
             return receiver.receivedStrength();
-        return element.isTransmitter() ? element.transmittedStrength() : element.displayStrength();
+        return element.isTransmitter() ? element.outputStrength() : element.displayStrength();
     }
 
     public static void addSignalListener(SignalListener listener) {
@@ -713,7 +713,8 @@ public class PanelBlockEntity extends BlockEntity {
             return false;
         strength = Math.max(0, Math.min(15, strength));
         if (element.isTransmitter()) {
-            if (element.operate(strength))
+            // an inverted control is set the other way round, so that it sends what was asked for
+            if (element.operate(element.inverted() ? PanelElement.flip(strength) : strength))
                 onElementStateChanged(element);
             return true;
         }

@@ -271,8 +271,12 @@ public final class PanelEditOps {
             button.setPulseTicks(op.getInt("Value"));
         else if (element instanceof CoveredSwitchElement guarded && key.equals("keeps_state"))
             guarded.setKeepsState(op.getBoolean("Value"));
-        else if (element instanceof LampElement lamp && key.equals("inverted"))
-            lamp.setInverted(op.getBoolean("Value"));
+        else if (key.equals("inverted"))
+            element.setInverted(op.getBoolean("Value")); // ignored by a part that can't be
+        else if (element instanceof LampElement lamp && key.equals("lamp_mode"))
+            lamp.setMode(LampElement.Mode.byId(op.getString("Value")));
+        else if (element instanceof LampElement lamp && key.equals("lamp_cycle"))
+            lamp.setCycle(op.getInt("Value"));
         else if (element instanceof ReadoutElement readout && key.equals("line"))
             readout.setLine(op.getInt("Row"), op.getInt("Value"));
         else if (element instanceof LabelElement label) {

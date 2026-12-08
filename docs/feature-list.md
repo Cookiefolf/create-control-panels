@@ -29,6 +29,9 @@ The author moved security into the main mod (2026-11-29): "having a separate pan
 |---|---|---|
 | Floor Button numbers are the floors' own: 0 and negative floors, -64 to 64 | GH #14 | Create numbers a shaft from 0 at the lowest floor. Buttons from 0.2.9/0.2.10 load as one less. Floors named in letters need the floor selector. |
 | Glowing labels | GH #11 | A Glow toggle in the designer; free. |
+| Invert on every control, lamp and needle or bar meter | Author, 2026-12-07 | An on/off switch beside Color. Left out: both nixie parts, Display Board, Label, Actor Switch, Floor Button, Floor Readout. Branch `invert-latch-lamp-modes`, not seen in-game. |
+| Large Latching Button | Author, 2026-12-07 | 5×5, on the palette's second page. Same branch. |
+| Lamps: solid, pulse or blink, with a slider for the time of one cycle | Author, 2026-12-07 | Same branch. |
 | French: the contributor's corrections | GH #4 | Merged, with the two shorter palette names. 62 newer lines still await their review. |
 | Sneak-click to dye | GH #8 | Built earlier on this branch with casings and glass. |
 

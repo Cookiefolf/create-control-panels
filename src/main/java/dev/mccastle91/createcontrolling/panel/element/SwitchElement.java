@@ -29,6 +29,11 @@ public class SwitchElement extends PanelElement implements ColorableElement {
     }
 
     @Override
+    public boolean invertible() {
+        return true;
+    }
+
+    @Override
     public boolean click(float localX, float localY, boolean sneaking) {
         on = !on;
         sound(PartSound.lever(on));

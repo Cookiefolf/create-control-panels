@@ -97,7 +97,7 @@ public class CreatePanelBlockEntity extends PanelBlockEntity implements IHaveGog
                 tooltip.add(indented(Component.literal("...").withStyle(ChatFormatting.DARK_GRAY)));
                 break;
             }
-            int strength = transmitter ? element.transmittedStrength() : element.displayStrength();
+            int strength = transmitter ? element.outputStrength() : element.displayStrength();
             MutableComponent line = Component.literal(transmitter ? "→ " : "← ")
                     .withStyle(transmitter ? ChatFormatting.GOLD : ChatFormatting.AQUA)
                     .append(Component.translatable("gui.create_controlling.element." + element.type().langId())

@@ -28,10 +28,14 @@ versions/<target>/build/   per-target outputs (Stonecutter generates each target
 PanelBlockEntity                – one console: ConsoleShape (angle, front height), ConsoleCasing, PanelLayout
  └─ PanelLayout                 – components on the 16×16 px face (design area 1..15 px); capped by config
      └─ PanelElement (abstract) – UUID id, float px position on a 0.5 px grid, FrequencyPair; size fixed by type (labels, bar meters and readouts set their own width or length)
-         ├─ transmitters        – ButtonElement (button, large_button; pulseTicks), LatchingButtonElement,
+         │                        `inverted` (parts whose invertible() says so): a control's outputStrength() is
+         │                        15 less its transmittedStrength(), a lamp or meter's shownStrength() 15 less its signal
+         ├─ transmitters        – ButtonElement (button, large_button; pulseTicks), LatchingButtonElement
+         │                        (latching_button, large_latching_button),
          │                        SwitchElement, CoveredSwitchElement (guard open/closed + lever on/off),
          │                        AnalogElement → KnobElement, SliderElement (value 0-15)
-         ├─ receivers           – ReceiverElement → LampElement (lamp, large_lamp), NeedleMeterElement,
+         ├─ receivers           – ReceiverElement → LampElement (lamp, large_lamp; solid/pulse/blink, drawn
+         │                        by the client from the world's clock in glow(time)), NeedleMeterElement,
          │                        BarMeterElement, NixieElement
          ├─ readouts            – ReadoutElement (line per row, size) → NixieStripElement (tubes),
          │                        DisplayBoardElement (two rows, width)

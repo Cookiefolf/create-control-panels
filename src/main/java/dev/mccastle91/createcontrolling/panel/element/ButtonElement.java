@@ -36,6 +36,11 @@ public class ButtonElement extends PanelElement implements ColorableElement {
     }
 
     @Override
+    public boolean invertible() {
+        return true;
+    }
+
+    @Override
     public boolean click(float localX, float localY, boolean sneaking) {
         boolean wasOff = remainingPulse == 0;
         remainingPulse = pulseTicks;

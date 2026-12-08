@@ -143,6 +143,11 @@ public class CoveredSwitchElement extends PanelElement implements ColorableEleme
     }
 
     @Override
+    public boolean invertible() {
+        return true;
+    }
+
+    @Override
     public int transmittedStrength() {
         return on ? 15 : 0;
     }
